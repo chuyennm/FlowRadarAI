@@ -1,0 +1,26 @@
+[
+  { "id": "DXY", "name": "US Dollar Index", "short": "DXY", "group": "liquidity", "yahoo": "DX-Y.NYB", "decimals": 2, "tz": "America/New_York", "hint": "Sức mạnh USD – DXY tăng = thanh khoản USD bị hút về" },
+  { "id": "US10Y", "name": "Lợi suất TP Mỹ 10 năm", "short": "US10Y", "group": "liquidity", "yahoo": "^TNX", "decimals": 3, "kind": "yield", "tz": "America/New_York", "hint": "Chi phí vốn toàn cầu – tăng = siết điều kiện tài chính" },
+  { "id": "US02Y", "name": "Lợi suất TP Mỹ 2 năm", "short": "US02Y", "group": "liquidity", "yahoo": "2YY=F", "decimals": 3, "kind": "yield", "tz": "America/New_York", "hint": "Kỳ vọng lãi suất Fed ngắn hạn" },
+  { "id": "VIX", "name": "CBOE Volatility (Fear)", "short": "VIX", "group": "liquidity", "yahoo": "^VIX", "decimals": 2, "kind": "level", "tz": "America/New_York", "hint": "<16 tham lam · 16–24 bình thường · >24 sợ hãi · >30 hoảng loạn" },
+  { "id": "USDJPY", "name": "USD/JPY – Carry Trade", "short": "USD/JPY", "group": "liquidity", "yahoo": "JPY=X", "decimals": 2, "tz": "Asia/Tokyo", "hint": "JPY mạnh lên (USD/JPY ↓) = rã carry-trade, giảm đòn bẩy" },
+
+  { "id": "SPX", "name": "S&P 500", "short": "S&P 500", "group": "americas", "yahoo": "^GSPC", "decimals": 2, "tz": "America/New_York", "flag": "🇺🇸" },
+  { "id": "NDX", "name": "Nasdaq 100", "short": "Nasdaq 100", "group": "americas", "yahoo": "^NDX", "decimals": 2, "tz": "America/New_York", "flag": "🇺🇸" },
+  { "id": "BVSP", "name": "Bovespa Brazil", "short": "Bovespa", "group": "americas", "yahoo": "^BVSP", "decimals": 0, "tz": "America/Sao_Paulo", "flag": "🇧🇷" },
+
+  { "id": "DAX", "name": "DAX 40 Đức", "short": "DAX 40", "group": "europe", "yahoo": "^GDAXI", "decimals": 2, "tz": "Europe/Berlin", "flag": "🇩🇪" },
+  { "id": "FTSE", "name": "FTSE 100 Anh", "short": "FTSE 100", "group": "europe", "yahoo": "^FTSE", "decimals": 2, "tz": "Europe/London", "flag": "🇬🇧" },
+  { "id": "CAC", "name": "CAC 40 Pháp", "short": "CAC 40", "group": "europe", "yahoo": "^FCHI", "decimals": 2, "tz": "Europe/Paris", "flag": "🇫🇷" },
+
+  { "id": "N225", "name": "Nikkei 225 Nhật", "short": "Nikkei 225", "group": "asia", "yahoo": "^N225", "decimals": 2, "tz": "Asia/Tokyo", "flag": "🇯🇵" },
+  { "id": "HSI", "name": "Hang Seng Hồng Kông", "short": "Hang Seng", "group": "asia", "yahoo": "^HSI", "decimals": 2, "tz": "Asia/Hong_Kong", "flag": "🇭🇰" },
+  { "id": "VNI", "name": "VN-Index Việt Nam", "short": "VN-Index", "group": "asia", "yahoo": "^VNINDEX.VN", "decimals": 2, "tz": "Asia/Ho_Chi_Minh", "flag": "🇻🇳" },
+
+  { "id": "XAU", "name": "Vàng thế giới XAU/USD", "short": "Vàng XAU", "group": "commodities", "yahoo": "GC=F", "decimals": 2, "tz": "America/New_York", "flag": "🥇" },
+  { "id": "BRENT", "name": "Dầu thô Brent", "short": "Brent", "group": "commodities", "yahoo": "BZ=F", "decimals": 2, "tz": "Europe/London", "flag": "🛢️" },
+
+  { "id": "BTC", "name": "Bitcoin", "short": "BTC", "group": "crypto", "yahoo": "BTC-USD", "coingecko": "bitcoin", "decimals": 0, "tz": "UTC", "flag": "₿" },
+  { "id": "ETH", "name": "Ethereum", "short": "ETH", "group": "crypto", "yahoo": "ETH-USD", "coingecko": "ethereum", "decimals": 2, "tz": "UTC", "flag": "Ξ" },
+  { "id": "USDTD", "name": "USDT Dominance", "short": "USDT.D", "group": "crypto", "decimals": 2, "kind": "pct", "tz": "UTC", "flag": "💵", "hint": "Tiền mặt 'đứng ngoài' trong crypto – tăng = rút khỏi coin" }
+]
