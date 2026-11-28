@@ -11,6 +11,8 @@ import { AiCard } from './components/AiCard';
 import { QaDrawer } from './components/QaDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { InstallSmartBar, IosInstallGuide } from './components/InstallAppButton';
+import { EconomicCalendar, NextRedNewsChip } from './components/EconomicCalendar';
+import { IndicatorSheet, PatternLibrary } from './components/Learn';
 
 function Skeleton() {
   return (
@@ -28,6 +30,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
+  const [infoId, setInfoId] = useState<string | null>(null);
 
   const { offlineReady: [offlineReady, setOfflineReady] } = useRegisterSW({
     onRegisteredSW(_url, reg) {
@@ -40,7 +43,7 @@ export default function App() {
   // deep links from manifest shortcuts (#ai, #markets)
   useEffect(() => {
     const h = location.hash.replace('#', '');
-    if (h === 'ai' || h === 'markets') setTab(h);
+    if (h === 'ai' || h === 'markets' || h === 'calendar') setTab(h);
   }, []);
 
   const go = useCallback((t: Tab) => {
@@ -61,6 +64,8 @@ export default function App() {
       <main id="top" className="mx-auto max-w-7xl scroll-mt-20 space-y-5 px-3 pt-3 sm:px-5 sm:pt-5">
         {!m.state || !m.regime ? <Skeleton /> : (
           <>
+            <NextRedNewsChip events={m.state.snapshot.calendar?.events} onClick={() => go('calendar')} />
+
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-7">
                 <RegimeBanner r={m.regime} horizon={m.horizon} setHorizon={m.setHorizon} timeline={m.timeline} />
@@ -72,11 +77,15 @@ export default function App() {
               </div>
             </div>
 
-            <LiquidityCompass snapshot={m.state.snapshot} horizon={m.horizon} />
+            <LiquidityCompass snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
 
             <div id="markets" className="scroll-mt-20">
-              <MarketBoard snapshot={m.state.snapshot} horizon={m.horizon} />
+              <MarketBoard snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
             </div>
+
+            <EconomicCalendar calendar={m.state.snapshot.calendar} />
+
+            <PatternLibrary quotes={m.state.snapshot.quotes} onLearn={setInfoId} />
 
             {m.state.errors.length > 0 && (
               <details className="text-[11px] text-slate-500">
@@ -86,7 +95,7 @@ export default function App() {
             )}
 
             <footer className="border-t border-slate-800 pt-4 pb-2 text-center text-[11px] leading-relaxed text-slate-600">
-              Dữ liệu: Yahoo Finance · US Treasury · CoinGecko · Gold-API · VNDirect. Có thể trễ 15 phút.
+              Dữ liệu: Yahoo Finance · US Treasury · CoinGecko · Gold-API · VNDirect · ForexFactory. Có thể trễ 15 phút.
               <br />FlowRadar AI chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
             </footer>
           </>
@@ -103,6 +112,7 @@ export default function App() {
       <BottomNav tab={tab} onTab={go} onAsk={() => setQaOpen(true)} onSettings={() => setSettingsOpen(true)} />
       <InstallSmartBar pwa={pwa} />
       <IosInstallGuide pwa={pwa} />
+      <IndicatorSheet id={infoId} quote={infoId ? m.state?.snapshot.quotes[infoId] : undefined} onClose={() => setInfoId(null)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={ai.onKeyChanged} />
       <QaDrawer open={qaOpen} onClose={() => setQaOpen(false)} state={m.state} regime={m.regime1d} hasKey={ai.hasKey}
         onOpenSettings={() => { setQaOpen(false); setSettingsOpen(true); }} />

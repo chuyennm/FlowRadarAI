@@ -44,11 +44,22 @@ export interface YieldCurve {
   monthAgoDate: number;
 }
 
+export interface CalendarEvent {
+  t: number;
+  title: string;
+  country: string;
+  impact: 'High' | 'Medium' | 'Low' | 'Holiday';
+  forecast: string;
+  previous: string;
+  date: string;
+}
+
 export interface Snapshot {
   v: number;
   generatedAt: number;
   quotes: Record<string, Quote>;
   curve?: YieldCurve | null;
+  calendar?: { fetchedAt: number; events: CalendarEvent[] };
   history?: Record<string, [number, number][]>;
 }
 

@@ -4,6 +4,9 @@ import { INSTRUMENTS } from '../services/marketDataService';
 import { Sparkline } from './Sparkline';
 import { changeLabel, dateTime, num, priceLabel, tone } from '../utils/format';
 import { sessionState } from '../utils/sessions';
+import { GUIDES } from '../data/indicatorGuide';
+
+type OnInfo = (id: string) => void;
 
 /** Instruments where "up" is risk-negative (render rising sparkline in red) */
 const INVERT = new Set(['DXY', 'US10Y', 'US02Y', 'VIX', 'USDTD']);
@@ -59,7 +62,7 @@ function RangeBar({ q }: { q: Quote }) {
   );
 }
 
-function MarketCard({ inst, q, quotes, horizon }: { inst: Instrument; q?: Quote; quotes: Record<string, Quote>; horizon: Horizon }) {
+function MarketCard({ inst, q, quotes, horizon, onInfo }: { inst: Instrument; q?: Quote; quotes: Record<string, Quote>; horizon: Horizon; onInfo?: OnInfo }) {
   const prev = useRef(q?.price);
   const [flash, setFlash] = useState('');
   useEffect(() => {
@@ -77,8 +80,10 @@ function MarketCard({ inst, q, quotes, horizon }: { inst: Instrument; q?: Quote;
   }
   const v = horizon === '1d' ? q.changePct : q.change7d;
   const ss = SESSION_UI[sessionState(inst.id, inst.tz)];
+  const hasGuide = !!GUIDES[inst.id] && !!onInfo;
   return (
-    <div className={`glass group relative rounded-xl p-3 transition hover:border-slate-600 ${flash}`} title={inst.hint ?? inst.name}>
+    <div onClick={hasGuide ? () => onInfo!(inst.id) : undefined} role={hasGuide ? 'button' : undefined}
+      className={`glass group relative rounded-xl p-3 transition hover:border-slate-600 ${hasGuide ? 'cursor-pointer' : ''} ${flash}`} title={hasGuide ? 'Bấm để xem giải thích' : inst.hint ?? inst.name}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
@@ -87,6 +92,7 @@ function MarketCard({ inst, q, quotes, horizon }: { inst: Instrument; q?: Quote;
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ss.dot}`} title={ss.label} />
             {q.live && <span className="rounded bg-teal-400/10 px-1 text-[9px] font-bold text-teal-300">LIVE</span>}
             {q.stale && <span className="rounded bg-amber-400/10 px-1 text-[9px] font-bold text-amber-300">CŨ</span>}
+            {hasGuide && <span className="grid h-3.5 w-3.5 place-items-center rounded-full border border-slate-600 text-[8px] font-bold text-slate-400 group-hover:border-teal-400 group-hover:text-teal-300">i</span>}
           </div>
           <div className="truncate text-[10px] text-slate-500">{inst.name}</div>
         </div>
@@ -151,14 +157,14 @@ const SECTIONS: { title: string; sub: string; groups: Group[]; cols: string }[] 
   { title: '🪙 Thị Trường Crypto', sub: 'Digital Assets', groups: ['crypto'], cols: 'grid-cols-2 lg:grid-cols-3' },
 ];
 
-export function LiquidityCompass({ snapshot, horizon }: { snapshot: Snapshot; horizon: Horizon }) {
+export function LiquidityCompass({ snapshot, horizon, onInfo }: { snapshot: Snapshot; horizon: Horizon; onInfo?: OnInfo }) {
   const s = SECTIONS[0];
   return (
     <section>
       <SectionHead title={s.title} sub={s.sub} />
       <div className={`grid gap-2 ${s.cols}`}>
         {INSTRUMENTS.filter((i) => i.group === 'liquidity').map((i) => (
-          <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} />
+          <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} onInfo={onInfo} />
         ))}
       </div>
     </section>
@@ -180,7 +186,7 @@ function regionAvg(snapshot: Snapshot, g: Group, h: Horizon) {
   return qs.reduce((a, q) => a + ((h === '1d' ? q.changePct : q.change7d) ?? 0), 0) / qs.length;
 }
 
-export function MarketBoard({ snapshot, horizon }: { snapshot: Snapshot; horizon: Horizon }) {
+export function MarketBoard({ snapshot, horizon, onInfo }: { snapshot: Snapshot; horizon: Horizon; onInfo?: OnInfo }) {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-3">
@@ -192,7 +198,7 @@ export function MarketBoard({ snapshot, horizon }: { snapshot: Snapshot; horizon
                 right={avg != null && <span className={`num text-xs font-semibold ${tone(avg)}`}>TB {avg >= 0 ? '+' : ''}{avg.toFixed(2)}%</span>} />
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
                 {INSTRUMENTS.filter((i) => s.groups.includes(i.group)).map((i) => (
-                  <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} />
+                  <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} onInfo={onInfo} />
                 ))}
               </div>
             </section>
@@ -204,7 +210,7 @@ export function MarketBoard({ snapshot, horizon }: { snapshot: Snapshot; horizon
           <SectionHead title={SECTIONS[4].title} sub={SECTIONS[4].sub} />
           <div className="grid grid-cols-2 gap-2">
             {INSTRUMENTS.filter((i) => i.group === 'commodities').map((i) => (
-              <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} />
+              <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} onInfo={onInfo} />
             ))}
           </div>
         </section>
@@ -212,7 +218,7 @@ export function MarketBoard({ snapshot, horizon }: { snapshot: Snapshot; horizon
           <SectionHead title={SECTIONS[5].title} sub={SECTIONS[5].sub} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {INSTRUMENTS.filter((i) => i.group === 'crypto').map((i) => (
-              <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} />
+              <MarketCard key={i.id} inst={i} q={snapshot.quotes[i.id]} quotes={snapshot.quotes} horizon={horizon} onInfo={onInfo} />
             ))}
           </div>
         </section>

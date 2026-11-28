@@ -8,6 +8,7 @@ import { REGIMES } from '../engine/regimeCopy';
 import { captureLevels } from '../engine/aiTrigger';
 import { snapshotHash } from '../engine/regimeEngine';
 import { saveAnalysis } from './indexedDbCache';
+import { evaluatePatterns } from '../engine/patterns';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const LS_KEY = 'fr_gemini_key';
@@ -143,6 +144,14 @@ export function compactPayload(state: MarketState, r: RegimeResult): string {
     `Commod: ${p('XAU', 0)}; ${p('BRENT')}`,
     `Crypto: ${p('BTC', 0)}; ${p('ETH', 0)}; ${p('USDTD', 2)}`,
     `FlowZ: ${r.flows.map((f) => `${f.id}${f.z >= 0 ? '+' : ''}${f.z.toFixed(1)}`).join(' ')}`,
+    `Patterns: ${evaluatePatterns(q).filter((x) => x.result.active).map((x) => x.id).join(',') || 'none'}`,
+    `USD red news next 7d: ${
+      (state.snapshot.calendar?.events ?? [])
+        .filter((e) => e.country === 'USD' && e.impact === 'High' && e.t > Date.now() && e.t < Date.now() + 7 * 86400_000)
+        .slice(0, 4)
+        .map((e) => `${e.title} ${new Date(e.t).toISOString().slice(5, 16)}Z f${e.forecast || '?'} p${e.previous || '?'}`)
+        .join('; ') || 'none'
+    }`,
   ].join('\n');
 }
 

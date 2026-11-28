@@ -260,6 +260,34 @@ async function main() {
     prev = { ...prev, history: { ...(prev?.history ?? {}), USDTD: thinned } };
   } catch (e) { console.warn('coingecko global failed', e.message); }
 
+  // Economic calendar (ForexFactory weekly feed, no browser CORS) — fetched at most ~hourly
+  // because the feed is rate limited. Events from previous runs are kept so that "next week"
+  // (published late in the week) and the current week accumulate into one list.
+  let calendar = prev?.calendar ?? { fetchedAt: 0, events: [] };
+  if (Date.now() - (calendar.fetchedAt ?? 0) > 50 * 60_000) {
+    const fresh = [];
+    let okFetch = false;
+    for (const w of ['thisweek', 'nextweek']) {
+      try {
+        const list = await getJson(`https://nfs.faireconomy.media/ff_calendar_${w}.json`, 1);
+        if (Array.isArray(list)) { fresh.push(...list); okFetch = true; }
+      } catch { /* nextweek is only published near the weekend */ }
+    }
+    if (okFetch) {
+      const key = (e) => `${e.country}|${e.title}|${e.date}`;
+      const map = new Map((calendar.events ?? []).map((e) => [key(e), e]));
+      for (const e of fresh) {
+        if (!['High', 'Medium', 'Holiday'].includes(e.impact)) continue;
+        map.set(key(e), { t: Date.parse(e.date), title: e.title, country: e.country, impact: e.impact, forecast: e.forecast || '', previous: e.previous || '', date: e.date });
+      }
+      const cut = Date.now() - 9 * DAY;
+      calendar = {
+        fetchedAt: Date.now(),
+        events: [...map.values()].filter((e) => e.t >= cut).sort((a, b) => a.t - b.t),
+      };
+    }
+  }
+
   // Keep stale values for anything that failed this round so the app never shows holes
   for (const inst of instruments) {
     if (!quotes[inst.id] && prev?.quotes?.[inst.id]) quotes[inst.id] = { ...prev.quotes[inst.id], stale: true };
@@ -280,6 +308,7 @@ async function main() {
     generatedAt: Date.now(),
     quotes,
     curve,
+    calendar,
     history: prev?.history ?? {},
   };
   await mkdir(dirname(OUT), { recursive: true });
