@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * Push alerts (runs in GitHub Actions right after fetch-snapshot.mjs).
+ * Re-uses the exact same TypeScript engine as the app (Node ≥ 23 strips types natively),
+ * publishes to ntfy.sh topics and persists de-duplication state inside snapshot.json.
+ *
+ *   node scripts/alerts.mjs            → evaluate & send
+ *   node scripts/alerts.mjs --dry-run  → print what would be sent
+ *   node scripts/alerts.mjs --test     → send one test message to every channel
+ */
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const imp = (p) => import(pathToFileURL(resolve(root, p)).href);
+const { evaluateRegime } = await imp('src/engine/regimeEngine.ts');
+const { evaluatePatterns } = await imp('src/engine/patterns.ts');
+const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
+const { newsInfo } = await imp('src/data/newsGlossary.ts');
+const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
+const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
+const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
+const SNAP = resolve(root, 'public/data/snapshot.json');
+
+const DRY = process.argv.includes('--dry-run');
+const TEST = process.argv.includes('--test');
+const topic = (id) => cfg.channels.find((c) => c.id === id).topic;
+const vnTime = (t) => new Date(t).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
+
+async function publish(channel, { title, message, tags = [], priority = 3, click = cfg.appUrl }) {
+  const body = { topic: topic(channel), title, message, tags, priority, click, actions: [{ action: 'view', label: 'Mở FlowRadar', url: click }] };
+  if (DRY) { console.log(`[dry-run → ${channel}]`, title, '\n ', message.replace(/\n/g, '\n  ')); return; }
+  const r = await fetch(cfg.server, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`ntfy ${r.status}: ${await r.text()}`);
+  console.log(`sent → ${channel}: ${title}`);
+}
+
+if (TEST) {
+  for (const c of cfg.channels) {
+    await publish(c.id, { title: `${c.emoji} FlowRadar – thử kênh "${c.name}"`, message: 'Bạn đã đăng ký thành công. Thông báo thật sẽ đến khi có sự kiện.', tags: ['white_check_mark'], priority: 2 });
+  }
+  process.exit(0);
+}
+
+const snap = JSON.parse(await readFile(SNAP, 'utf8'));
+const now = Date.now();
+const st = {
+  regime: null, candidate: null, candidateHits: 0,
+  sentNews: {}, activePatterns: [], patternSentAt: {},
+  ...(snap.alerts ?? {}),
+};
+const out = [];
+
+// ── 1. Regime change (confirmed on 2 consecutive runs, ≈ 15–30 min) ─────────────────────
+const r = evaluateRegime(snap.quotes, NAMES, '1d');
+if (!st.regime) {
+  st.regime = r.regime; // first run: establish baseline silently
+} else if (r.regime !== st.regime) {
+  st.candidateHits = st.candidate === r.regime ? st.candidateHits + 1 : 1;
+  st.candidate = r.regime;
+  if (st.candidateHits >= 2) {
+    const from = REGIMES[st.regime], to = REGIMES[r.regime];
+    out.push(['regime', {
+      title: `${to.emoji} Đổi pha: ${from.title} → ${to.title}`,
+      message: `${to.vi} · tin cậy ${r.confidence}%\n➜ ${headline(r)}\n${to.verdict}`,
+      tags: ['rotating_light'],
+      priority: r.regime === 'CASH_IS_KING' || r.regime === 'STAGFLATION' ? 5 : 4,
+    }]);
+    st.regime = r.regime;
+    st.candidate = null;
+    st.candidateHits = 0;
+  }
+} else {
+  st.candidate = null;
+  st.candidateHits = 0;
+}
+
+// ── 2. USD red-folder news in the next ~45 minutes (grouped by release time) ───────────
+const upcoming = (snap.calendar?.events ?? []).filter(
+  (e) => e.country === 'USD' && e.impact === 'High' && e.t > now && e.t <= now + 45 * 60_000 && !st.sentNews[`${e.title}|${e.t}`],
+);
+const byTime = new Map();
+for (const e of upcoming) byTime.set(e.t, [...(byTime.get(e.t) ?? []), e]);
+for (const [t, list] of byTime) {
+  const mins = Math.round((t - now) / 60_000);
+  out.push(['news', {
+    title: `⏰ ${vnTime(t)} tin đỏ USD (còn ~${mins} phút)`,
+    message: list.map((e) => {
+      const info = newsInfo(e.title);
+      return `• ${info?.vi ?? e.title} — DB ${e.forecast || '—'} · Trước ${e.previous || '—'}${info?.hot ? `\n  ${info.hot}` : ''}`;
+    }).join('\n') + `\nPha hiện tại: ${REGIMES[r.regime].title}`,
+    tags: ['alarm_clock', 'us'],
+    priority: 4,
+  }]);
+  for (const e of list) st.sentNews[`${e.title}|${e.t}`] = now;
+}
+for (const [k, at] of Object.entries(st.sentNews)) if (now - at > 4 * 86400_000) delete st.sentNews[k];
+
+// ── 3. Warning patterns that just appeared (12h cool-down per pattern) ──────────────────
+const active = evaluatePatterns(snap.quotes).filter((p) => p.result.active && p.tag === 'Cảnh báo');
+const fresh = active.filter((p) => !st.activePatterns.includes(p.id) && now - (st.patternSentAt[p.id] ?? 0) > 12 * 3600_000);
+if (fresh.length && st.activePatterns !== null && snap.alerts) {
+  out.push(['pattern', {
+    title: fresh.length === 1 ? `${fresh[0].emoji} ${fresh[0].name}` : `⚠️ ${fresh.length} pattern cảnh báo mới`,
+    message: fresh.map((p) => `${p.emoji} ${p.name}\n  ${p.result.detail}\n  ${p.meaning}`).join('\n'),
+    tags: ['warning'],
+    priority: 4,
+  }]);
+  for (const p of fresh) st.patternSentAt[p.id] = now;
+}
+st.activePatterns = active.map((p) => p.id);
+
+// ── send & persist ──────────────────────────────────────────────────────────────────────
+let failed = 0;
+for (const [ch, msg] of out) {
+  try { await publish(ch, msg); } catch (e) { failed++; console.warn(e.message); }
+}
+if (!out.length) console.log(`no alerts (regime ${r.regime} ${r.confidence}%, candidate ${st.candidate ?? '-'})`);
+if (!DRY) {
+  snap.alerts = { ...st, checkedAt: now };
+  await writeFile(SNAP, JSON.stringify(snap));
+}
+if (failed) process.exitCode = 0; // never fail the deploy because of a push error

@@ -1,0 +1,27 @@
+{
+  "server": "https://ntfy.sh",
+  "appUrl": "https://chuyennm.github.io/FlowRadarAI/",
+  "channels": [
+    {
+      "id": "regime",
+      "topic": "flowradar-5cfd7c21-pha",
+      "emoji": "🧭",
+      "name": "Đổi pha dòng tiền",
+      "desc": "Khi engine chuyển pha (vd. Risk-on → Cash is King), đã xác nhận qua 2 lần quét liên tiếp để tránh báo nhiễu."
+    },
+    {
+      "id": "news",
+      "topic": "flowradar-5cfd7c21-tin-do",
+      "emoji": "⏰",
+      "name": "Tin đỏ USD sắp ra",
+      "desc": "Nhắc khoảng 15–45 phút trước mỗi tin tác động mạnh (CPI, NFP, FOMC, PCE…), kèm dự báo & kỳ trước."
+    },
+    {
+      "id": "pattern",
+      "topic": "flowradar-5cfd7c21-pattern",
+      "emoji": "⚠️",
+      "name": "Pattern cảnh báo",
+      "desc": "Khi một pattern nguy hiểm vừa xuất hiện: VIX bùng nổ, bán mọi thứ lấy USD, rã carry-trade, cú sốc dầu…"
+    }
+  ]
+}

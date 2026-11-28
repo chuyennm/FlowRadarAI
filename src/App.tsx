@@ -13,6 +13,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { InstallSmartBar, IosInstallGuide } from './components/InstallAppButton';
 import { EconomicCalendar, NextRedNewsChip } from './components/EconomicCalendar';
 import { IndicatorSheet, PatternLibrary } from './components/Learn';
+import { NotifyModal } from './components/NotifyModal';
 
 function Skeleton() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const [infoId, setInfoId] = useState<string | null>(null);
+  const [notifyOpen, setNotifyOpen] = useState(false);
 
   const { offlineReady: [offlineReady, setOfflineReady] } = useRegisterSW({
     onRegisteredSW(_url, reg) {
@@ -59,7 +61,7 @@ export default function App() {
   return (
     <div className="min-h-dvh pb-24 md:pb-8">
       <Header state={m.state} regime={m.regime1d} loading={m.loading} online={m.online}
-        onRefresh={m.refresh} onSettings={() => setSettingsOpen(true)} pwa={pwa} />
+        onRefresh={m.refresh} onSettings={() => setSettingsOpen(true)} onNotify={() => setNotifyOpen(true)} pwa={pwa} />
 
       <main id="top" className="mx-auto max-w-7xl scroll-mt-20 space-y-5 px-3 pt-3 sm:px-5 sm:pt-5">
         {!m.state || !m.regime ? <Skeleton /> : (
@@ -83,7 +85,7 @@ export default function App() {
               <MarketBoard snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
             </div>
 
-            <EconomicCalendar calendar={m.state.snapshot.calendar} />
+            <EconomicCalendar calendar={m.state.snapshot.calendar} onNotify={() => setNotifyOpen(true)} />
 
             <PatternLibrary quotes={m.state.snapshot.quotes} onLearn={setInfoId} />
 
@@ -112,6 +114,7 @@ export default function App() {
       <BottomNav tab={tab} onTab={go} onAsk={() => setQaOpen(true)} onSettings={() => setSettingsOpen(true)} />
       <InstallSmartBar pwa={pwa} />
       <IosInstallGuide pwa={pwa} />
+      <NotifyModal open={notifyOpen} onClose={() => setNotifyOpen(false)} />
       <IndicatorSheet id={infoId} quote={infoId ? m.state?.snapshot.quotes[infoId] : undefined} onClose={() => setInfoId(null)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={ai.onKeyChanged} />
       <QaDrawer open={qaOpen} onClose={() => setQaOpen(false)} state={m.state} regime={m.regime1d} hasKey={ai.hasKey}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MarketState, RegimeResult } from '../types';
 import type { usePWAInstall } from '../hooks/usePWAInstall';
 import { InstallAppButton } from './InstallAppButton';
+import { NotifyButton } from './NotifyModal';
 import { ago, dateTime } from '../utils/format';
 import { REGIMES, headline } from '../engine/regimeCopy';
 
@@ -13,10 +14,10 @@ const ORIGIN: Record<MarketState['origin'], { label: string; cls: string }> = {
 };
 
 export function Header({
-  state, regime, loading, online, onRefresh, onSettings, pwa,
+  state, regime, loading, online, onRefresh, onSettings, onNotify, pwa,
 }: {
   state: MarketState | null; regime: RegimeResult | null; loading: boolean; online: boolean;
-  onRefresh: () => void; onSettings: () => void; pwa: ReturnType<typeof usePWAInstall>;
+  onRefresh: () => void; onSettings: () => void; onNotify: () => void; pwa: ReturnType<typeof usePWAInstall>;
 }) {
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(id); }, []);
@@ -39,7 +40,7 @@ export function Header({
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-black tracking-tight text-slate-50">FlowRadar<span className="text-teal-300"> AI</span></span>
+            <span className="whitespace-nowrap text-[15px] font-black tracking-tight text-slate-50">FlowRadar<span className="text-teal-300"> AI</span></span>
             {o && <span className={`rounded border px-1.5 py-px text-[9px] font-bold tracking-wider ${o.cls}`}>{o.label}</span>}
           </div>
           {state && (
@@ -50,6 +51,7 @@ export function Header({
           )}
         </div>
         <InstallAppButton pwa={pwa} compact />
+        <NotifyButton onClick={onNotify} />
         <button onClick={share} className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-slate-200 sm:block" aria-label="Chia sẻ" title="Chia sẻ nhận định">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
         </button>

@@ -309,6 +309,7 @@ async function main() {
     quotes,
     curve,
     calendar,
+    alerts: prev?.alerts ?? null,
     history: prev?.history ?? {},
   };
   await mkdir(dirname(OUT), { recursive: true });

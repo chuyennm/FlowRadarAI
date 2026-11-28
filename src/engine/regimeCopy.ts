@@ -103,9 +103,26 @@ export const FLOW_TEXT: Record<string, string> = {
   CRYPTO: 'Crypto đang là nam châm dòng tiền',
 };
 
+/** Buckets that are consistent with each regime's narrative */
+const REGIME_BUCKETS: Record<RegimeId, string[]> = {
+  CASH_IS_KING: ['USD'],
+  RISK_OFF: ['UST', 'GOLD', 'USD'],
+  RISK_ON: ['EQ', 'CRYPTO'],
+  STAGFLATION: ['GOLD'],
+  ROTATION: [],
+};
+const REGIME_HEADLINE: Record<RegimeId, string> = {
+  CASH_IS_KING: 'Tiền đang rút về USD tiền mặt',
+  RISK_OFF: 'Tiền đang trú ẩn vào Trái phiếu & Vàng',
+  RISK_ON: 'Tiền đang đổ vào tài sản rủi ro',
+  STAGFLATION: 'Tiền đang chảy vào Hàng hóa & Năng lượng',
+  ROTATION: '',
+};
+
 export function headline(r: RegimeResult): string {
   if (r.regime === 'ROTATION') {
     return `Phân hóa — ${r.leader.name} dẫn đầu (${r.leader.move >= 0 ? '+' : ''}${r.leader.move.toFixed(2)}%)`;
   }
-  return FLOW_TEXT[r.magnet.id];
+  // Magnet agrees with the regime → name it precisely; otherwise keep the regime story
+  return REGIME_BUCKETS[r.regime].includes(r.magnet.id) ? FLOW_TEXT[r.magnet.id] : REGIME_HEADLINE[r.regime];
 }

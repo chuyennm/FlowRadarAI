@@ -58,7 +58,7 @@ export function NextRedNewsChip({ events, onClick }: { events?: CalendarEvent[];
 
 type Filter = { medium: boolean; allCcy: boolean };
 
-export function EconomicCalendar({ calendar }: { calendar?: { fetchedAt: number; events: CalendarEvent[] } }) {
+export function EconomicCalendar({ calendar, onNotify }: { calendar?: { fetchedAt: number; events: CalendarEvent[] }; onNotify?: () => void }) {
   const now = useNow();
   const [f, setF] = useState<Filter>(() => {
     try { return { medium: true, allCcy: false, ...JSON.parse(localStorage.getItem(LS) ?? '{}') }; } catch { return { medium: true, allCcy: false }; }
@@ -112,6 +112,7 @@ export function EconomicCalendar({ calendar }: { calendar?: { fetchedAt: number;
           <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">⏰ Tin đỏ USD kế tiếp · còn {countdown(next.t - now)}</div>
           <div className="mt-0.5 text-sm font-bold text-slate-50">{newsInfo(next.title)?.vi ?? next.title}</div>
           <div className="num text-[11px] text-slate-400">{dayLabel(next.t)} · {timeVN(next.t)} · Dự báo {next.forecast || '—'} · Kỳ trước {next.previous || '—'}</div>
+          {onNotify && <button onClick={onNotify} className="mt-2 rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30">🔔 Nhắc tôi trước khi tin ra</button>}
         </div>
       )}
 
