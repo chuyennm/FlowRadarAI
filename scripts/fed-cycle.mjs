@@ -55,7 +55,7 @@ async function main() {
   let prev = null;
   if (process.env.PREV_FED_URL) { try { prev = await get(process.env.PREV_FED_URL, false, 2); } catch { /* first deploy */ } }
   if (!prev) { try { prev = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* none */ } }
-  if (prev && !FORCE && Date.now() - prev.updatedAt < 6 * 3600_000) {
+  if (prev && prev.moves && !FORCE && Date.now() - prev.updatedAt < 6 * 3600_000) {
     await mkdir(dirname(OUT), { recursive: true });
     await writeFile(OUT, JSON.stringify(prev));
     console.log('fed: fresh enough, carried over');
