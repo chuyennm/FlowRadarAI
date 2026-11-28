@@ -26,11 +26,15 @@ export interface FedData {
   cycles: { dir: 1 | -1; start: string; end: string; from: number; to: number; moves: number; bp: number; spx12: number | null; spx24: number | null; recession: boolean }[];
   /** [yyyy-mm, policy rate, 2Y, recession 0/1, phase] */
   chart: [string, number, number | null, 0 | 1, FedPhaseId | null][];
+  /** every target change since 2015: [date, bp] */
+  moves?: [string, number][];
   sources: string;
 }
 
-export type StaticName = 'history' | 'fed';
-export type StaticMap = { history: History; fed: FedData };
+export interface ChartData { v: number; tf: '1d' | '1h'; updatedAt: number; series: Record<string, [string | number, number][]> }
+
+export type StaticName = 'history' | 'fed' | 'chart-1d' | 'chart-1h';
+export type StaticMap = { history: History; fed: FedData; 'chart-1d': ChartData; 'chart-1h': ChartData };
 type Map = StaticMap;
 
 /** latest copy for non-React callers (Gemini payload) */

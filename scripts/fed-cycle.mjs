@@ -148,6 +148,7 @@ async function main() {
     },
     stats,
     cycles: cycles.slice(-16),
+    moves: moves.filter((x) => x.d >= '2015-01-01').map((x) => [x.d, Math.round((x.to - x.from) * 100)]),
     chart,
     sources: 'FRED (St. Louis Fed): DFEDTAR, DFEDTARU, DGS2, T10Y2Y, CPIAUCSL, PCEPILFE, UNRATE, USREC · Yahoo: ^GSPC, GC=F',
   };

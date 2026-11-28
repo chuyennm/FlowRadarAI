@@ -189,7 +189,7 @@ function regionAvg(snapshot: Snapshot, g: Group, h: Horizon) {
 export function MarketBoard({ snapshot, horizon, onInfo }: { snapshot: Snapshot; horizon: Horizon; onInfo?: OnInfo }) {
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 [&>*]:min-w-0">
         {SECTIONS.slice(1, 4).map((s) => {
           const avg = regionAvg(snapshot, s.groups[0], horizon);
           return (
@@ -205,7 +205,7 @@ export function MarketBoard({ snapshot, horizon, onInfo }: { snapshot: Snapshot;
           );
         })}
       </div>
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-5 [&>*]:min-w-0">
         <section className="lg:col-span-2">
           <SectionHead title={SECTIONS[4].title} sub={SECTIONS[4].sub} />
           <div className="grid grid-cols-2 gap-2">

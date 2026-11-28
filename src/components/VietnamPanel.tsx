@@ -40,7 +40,7 @@ export function VietnamPanel({ snapshot }: { snapshot: Snapshot }) {
         </ul>
       )}
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
         {/* USD/VND */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
           <div className="text-[11px] font-semibold text-slate-400">💵 USD/VND</div>

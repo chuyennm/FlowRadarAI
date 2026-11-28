@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useMarket } from './hooks/useMarket';
 import { useAi } from './hooks/useAi';
@@ -18,6 +18,25 @@ import { FedCycle } from './components/FedCycle';
 import { VietnamPanel } from './components/VietnamPanel';
 import { TrackRecord } from './components/TrackRecord';
 import { useStatic } from './hooks/useStatic';
+
+const ChartLab = lazy(() => import('./components/ChartLab'));
+
+/** Mount children only when scrolled near (keeps the chart library out of first paint) */
+function LazyMount({ id, children, minH = 520 }: { id: string; children: ReactNode; minH?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [show, setShow] = useState(() => location.hash === `#${id}`);
+  useEffect(() => {
+    if (show || !ref.current) return;
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setShow(true); }, { rootMargin: '600px' });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [show]);
+  return (
+    <div ref={ref} id={show ? undefined : id} className="scroll-mt-20" style={show ? undefined : { minHeight: minH }}>
+      {show ? children : <div className="glass h-full rounded-2xl" style={{ minHeight: minH }} />}
+    </div>
+  );
+}
 
 function Skeleton() {
   return (
@@ -51,7 +70,7 @@ export default function App() {
   // deep links from manifest shortcuts (#ai, #markets)
   useEffect(() => {
     const h = location.hash.replace('#', '');
-    if (h === 'ai' || h === 'markets' || h === 'calendar') setTab(h);
+    if (h === 'ai' || h === 'markets' || h === 'calendar' || h === 'chart') setTab(h);
     else if (['fed', 'vietnam', 'track'].includes(h)) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 1500);
   }, []);
 
@@ -75,7 +94,7 @@ export default function App() {
           <>
             <NextRedNewsChip events={m.state.snapshot.calendar?.events} onClick={() => go('calendar')} />
 
-            <div className="grid gap-4 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 [&>*]:min-w-0">
               <div className="space-y-4 lg:col-span-7">
                 <RegimeBanner r={m.regime} horizon={m.horizon} setHorizon={m.setHorizon} timeline={m.timeline} />
                 <CapitalFlow r={m.regime} />
@@ -87,6 +106,12 @@ export default function App() {
             </div>
 
             <LiquidityCompass snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
+
+            <LazyMount id="chart">
+              <Suspense fallback={<div className="glass skeleton rounded-2xl" style={{ minHeight: 520 }} />}>
+                <ChartLab snapshot={m.state.snapshot} fed={fed} />
+              </Suspense>
+            </LazyMount>
 
             <FedCycle fed={fed} events={m.state.snapshot.calendar?.events} />
 

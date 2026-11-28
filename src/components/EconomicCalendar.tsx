@@ -120,7 +120,7 @@ export function EconomicCalendar({ calendar, onNotify }: { calendar?: { fetchedA
         <div className="mt-4 rounded-xl border border-dashed border-slate-700 p-4 text-center text-xs text-slate-500">Chưa tải được lịch tin. Dữ liệu sẽ có sau lần cập nhật máy chủ tiếp theo.</div>
       )}
 
-      <div className="mt-3 grid gap-4 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {weeks.map((w) => (
           <div key={w.label}>
             <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-1.5">

@@ -25,8 +25,8 @@ function RateChart({ chart }: { chart: FedData['chart'] }) {
   const ticks = Array.from({ length: max + 1 }, (_, i) => i).filter((v) => v % (max > 6 ? 2 : 1) === 0);
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <div className="flex gap-3 text-[10px] text-slate-400">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-slate-400">
           <span><span className="mr-1 inline-block h-0.5 w-3 bg-amber-300 align-middle" />Lãi suất Fed</span>
           <span><span className="mr-1 inline-block h-0.5 w-3 bg-sky-400 align-middle" />Lợi suất 2 năm</span>
           <span><span className="mr-1 inline-block h-2 w-3 bg-slate-500/40 align-middle" />Suy thoái</span>
@@ -104,7 +104,7 @@ export function FedCycle({ fed, events }: { fed: FedData | null; events?: Calend
         })}
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="rounded-xl border p-3" style={{ borderColor: `${ph.color}55`, background: `linear-gradient(135deg, ${ph.color}22, transparent)` }}>
           <div className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: ph.color }}>Fed hiện tại</div>
           <div className="text-lg font-extrabold text-slate-50">{ph.emoji} {ph.vi}</div>
@@ -153,7 +153,7 @@ export function FedCycle({ fed, events }: { fed: FedData | null; events?: Calend
         <RateChart chart={fed.chart} />
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <div>
           <div className="mb-1.5 text-xs font-bold text-slate-200">Mỗi pha, cổ phiếu & vàng làm gì sau đó? <span className="font-normal text-slate-500">(1985 → nay)</span></div>
           <div className="overflow-x-auto">
@@ -193,7 +193,7 @@ export function FedCycle({ fed, events }: { fed: FedData | null; events?: Calend
                 <span className={`w-12 shrink-0 font-bold ${x.dir > 0 ? 'text-amber-300' : 'text-sky-300'}`}>{x.dir > 0 ? '▲ Tăng' : '▼ Giảm'}</span>
                 <span className="num min-w-0 flex-1 truncate text-slate-300">{x.start.slice(0, 7).split('-').reverse().join('/')} → {x.end.slice(0, 7).split('-').reverse().join('/')} · {signed(x.bp, 0, 'bp')}</span>
                 {x.recession && <span className="shrink-0 rounded bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-rose-300">suy thoái</span>}
-                <span className={`num w-24 shrink-0 text-right ${pctC(x.spx12)}`}>S&P 12th {x.spx12 == null ? '—' : signed(x.spx12, 0)}</span>
+                <span className={`num shrink-0 text-right ${pctC(x.spx12)}`}>S&P 12th {x.spx12 == null ? '—' : signed(x.spx12, 0)}</span>
               </li>
             ))}
           </ul>

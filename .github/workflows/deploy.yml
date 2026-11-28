@@ -56,6 +56,11 @@ jobs:
           PREV_FED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/fed.json
         run: node scripts/fed-cycle.mjs || echo "::warning::fed cycle step failed"
 
+      - name: Cross-market chart history (1D 2y / 1H 3mo, rebuilt ~hourly)
+        env:
+          PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
+        run: node scripts/chart-data.mjs || echo "::warning::chart data step failed"
+
       - name: Keep the schedule alive (once a day)
         if: github.event_name == 'schedule'
         env:

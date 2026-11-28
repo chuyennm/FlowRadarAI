@@ -40,6 +40,7 @@ export default defineConfig({
         shortcuts: [
           { name: 'Nhận định AI', short_name: 'AI', url: `${base}#ai` },
           { name: 'Bảng thị trường', short_name: 'Thị trường', url: `${base}#markets` },
+          { name: 'Biểu đồ liên thị trường', short_name: 'Biểu đồ', url: `${base}#chart` },
         ],
       },
       workbox: {
@@ -49,7 +50,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Server-built market snapshot: always try network first, fall back to cache offline
-            urlPattern: ({ url }) => /\/data\/(snapshot|history|fed)\.json$/.test(url.pathname),
+            urlPattern: ({ url }) => /\/data\/(snapshot|history|fed|chart-1d|chart-1h)\.json$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'flowradar-snapshot',

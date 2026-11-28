@@ -71,10 +71,10 @@ export function Header({
   );
 }
 
-export type Tab = 'overview' | 'markets' | 'ai' | 'calendar';
+export type Tab = 'overview' | 'markets' | 'ai' | 'calendar' | 'chart';
 
 export function BottomNav({ tab, onTab, onAsk, onSettings }: { tab: Tab; onTab: (t: Tab) => void; onAsk: () => void; onSettings: () => void }) {
-  const item = (active: boolean) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? 'text-teal-300' : 'text-slate-500'}`;
+  const item = (active: boolean) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium whitespace-nowrap ${active ? 'text-teal-300' : 'text-slate-500'}`;
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-[#0B0F19]/95 backdrop-blur-xl md:hidden">
       <div className="flex">
@@ -83,6 +83,9 @@ export function BottomNav({ tab, onTab, onAsk, onSettings }: { tab: Tab; onTab: 
         </button>
         <button className={item(tab === 'markets')} onClick={() => onTab('markets')}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 17l5-5 4 3 8-8" /><path d="M14 7h6v6" /></svg>Thị trường
+        </button>
+        <button className={item(tab === 'chart')} onClick={() => onTab('chart')}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 3v18h18" /><path d="M6 15c3-6 5 2 8-4s4-2 6-4" /><path d="M6 18c3-3 6-1 9-4s3-3 5-3" opacity=".5" /></svg>Biểu đồ
         </button>
         <button className={item(tab === 'ai')} onClick={() => onTab('ai')}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 3l2.2 5.6L20 10l-5.8 1.4L12 17l-2.2-5.6L4 10l5.8-1.4z" /></svg>AI
