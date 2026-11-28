@@ -21,6 +21,8 @@ html, body {
   font-family: var(--font-sans);
   font-feature-settings: 'cv11', 'ss01';
   overscroll-behavior-y: none;
+  /* guard against any element pushing the page sideways on phones (clip keeps sticky header working) */
+  overflow-x: clip;
 }
 
 body {

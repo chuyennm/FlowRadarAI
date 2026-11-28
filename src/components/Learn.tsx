@@ -121,7 +121,7 @@ export function PatternLibrary({ quotes, onLearn }: { quotes: Record<string, Quo
           </button>
         ))}
       </div>
-      <div className="mt-3 grid gap-2 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2 [&>*]:min-w-0">
         {list.map((p) => (
           <button key={p.id} onClick={() => setOpen(open === p.id ? null : p.id)}
             className={`rounded-xl border p-3 text-left transition ${p.result.active ? 'border-amber-400/50 bg-amber-400/5' : 'border-slate-800 bg-slate-900/40 hover:border-slate-700'}`}>
@@ -133,7 +133,7 @@ export function PatternLibrary({ quotes, onLearn }: { quotes: Record<string, Quo
                 : <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold ${TAG[p.tag]}`}>{p.tag}</span>}
             </div>
             <div className="mt-1 text-[11px] text-slate-400">📐 {p.recipe}</div>
-            <div className="num mt-0.5 text-[10px] text-slate-500">Hiện tại: {p.result.detail}</div>
+            <div className="num mt-0.5 text-[10px] break-words text-slate-500">Hiện tại: {p.result.detail}</div>
             {open === p.id && (
               <div className="mt-2 space-y-1 border-t border-slate-800 pt-2 text-xs leading-relaxed fade-in">
                 <p className="text-slate-300"><b className="text-slate-100">Ý nghĩa:</b> {p.meaning}</p>

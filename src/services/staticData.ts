@@ -33,8 +33,13 @@ export interface FedData {
 
 export interface ChartData { v: number; tf: '1d' | '1h'; updatedAt: number; series: Record<string, [string | number, number][]> }
 
-export type StaticName = 'history' | 'fed' | 'chart-1d' | 'chart-1h';
-export type StaticMap = { history: History; fed: FedData; 'chart-1d': ChartData; 'chart-1h': ChartData };
+/** bars: [time, open, high, low, close] */
+export interface OhlcData { v: number; tf: '1d' | '1h'; updatedAt: number; series: Record<string, [string | number, number, number, number, number][]> }
+
+export type StaticName = 'history' | 'fed' | 'chart-1d' | 'chart-1h' | 'chart-1d-ohlc' | 'chart-1h-ohlc';
+export type StaticMap = {
+  history: History; fed: FedData; 'chart-1d': ChartData; 'chart-1h': ChartData; 'chart-1d-ohlc': OhlcData; 'chart-1h-ohlc': OhlcData;
+};
 type Map = StaticMap;
 
 /** latest copy for non-React callers (Gemini payload) */

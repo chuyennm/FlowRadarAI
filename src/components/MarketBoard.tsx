@@ -98,13 +98,13 @@ function MarketCard({ inst, q, quotes, horizon, onInfo }: { inst: Instrument; q?
         </div>
         <Sparkline data={q.spark} invert={INVERT.has(inst.id)} width={78} height={28} />
       </div>
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <div className="num text-lg font-semibold text-slate-50">{priceLabel(inst, q)}</div>
-        <div className={`num rounded-md px-1.5 py-0.5 text-[13px] font-semibold ${tone(v)} ${v != null && v > 0 ? 'bg-emerald-400/10' : v != null && v < 0 ? 'bg-rose-400/10' : ''}`}>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+        <div className="num min-w-0 text-lg font-semibold text-slate-50">{priceLabel(inst, q)}</div>
+        <div className={`num shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-semibold ${tone(v)} ${v != null && v > 0 ? 'bg-emerald-400/10' : v != null && v < 0 ? 'bg-rose-400/10' : ''}`}>
           {changeLabel(inst, q, horizon)}
         </div>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-slate-500">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500">
         <Extra inst={inst} q={q} quotes={quotes} />
         <span className="ml-auto num">{horizon === '1d' ? `7N ${changeLabel(inst, q, '7d')}` : `24H ${changeLabel(inst, q, '1d')}`}</span>
       </div>

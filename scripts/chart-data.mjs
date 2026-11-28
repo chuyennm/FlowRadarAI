@@ -3,6 +3,7 @@
  * Price history for the cross-market chart → public/data/chart-1d.json & chart-1h.json
  *   1d: ~2 years of daily closes for every instrument (+ USD/VND), keyed by trading date
  *   1h: ~3 months of hourly closes (unix seconds)
+ *   chart-<tf>-ohlc.json: the same bars with open/high/low (candlestick mode, loaded on demand)
  * Rebuilt at most every ~55 min (carried over from the deployed copy otherwise);
  * the app appends the live snapshot price as the last point.
  */
@@ -39,18 +40,23 @@ async function prevFile(tf) {
 /** Yahoo symbols: all instruments + USD/VND (US02Y comes from the Treasury for daily) */
 const SYMS = [...instruments.filter((i) => i.yahoo).map((i) => [i.id, i.yahoo]), ['USDVND', 'VND=X']];
 
+/** 6 significant digits keeps files small without visible loss */
+const sig = (v) => (v == null || !Number.isFinite(v) ? null : Number(v.toPrecision(6)));
+/** bars: [t, o, h, l, c] — o/h/l fall back to c when a source only has closes */
+const bar = (t, o, h, l, c) => [t, sig(o ?? c), sig(h ?? Math.max(o ?? c, c)), sig(l ?? Math.min(o ?? c, c)), sig(c)];
+
 async function yahoo(sym, range, interval, daily) {
   const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`);
   const r = j.chart.result[0];
   const off = (r.meta.gmtoffset ?? 0) * 1000;
-  const c = r.indicators.quote[0].close;
+  const q = r.indicators.quote[0];
   const out = [];
   r.timestamp.forEach((t, i) => {
-    if (c[i] == null) return;
-    out.push([daily ? new Date(t * 1000 + off).toISOString().slice(0, 10) : t, r5(c[i])]);
+    if (q.close[i] == null) return;
+    out.push(bar(daily ? new Date(t * 1000 + off).toISOString().slice(0, 10) : t, q.open[i], q.high[i], q.low[i], q.close[i]));
   });
-  // daily bars: keep the last value per date (Yahoo sometimes adds a live bar)
-  if (daily) return [...new Map(out).entries()];
+  // daily bars: keep the last bar per date (Yahoo sometimes adds a live bar)
+  if (daily) return [...new Map(out.map((b) => [b[0], b])).values()];
   return out;
 }
 
@@ -63,7 +69,7 @@ async function buildDaily() {
   try {
     const now = Math.floor(Date.now() / 1000);
     const j = await get(`https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=VNINDEX&from=${now - 740 * 86400}&to=${now}`);
-    if (j.s === 'ok') series.VNI = j.t.map((t, i) => [new Date(t * 1000).toISOString().slice(0, 10), j.c[i]]);
+    if (j.s === 'ok') series.VNI = j.t.map((t, i) => bar(new Date(t * 1000).toISOString().slice(0, 10), j.o[i], j.h[i], j.l[i], j.c[i]));
   } catch (e) { console.warn('1d VNI', e.message); }
   try {
     const y = new Date().getUTCFullYear();
@@ -76,7 +82,7 @@ async function buildDaily() {
         const c = ln.split(',');
         const [mm, dd, yy] = c[0].split('/');
         const v = parseFloat(c[col]);
-        if (Number.isFinite(v)) pts.push([`${yy}-${mm}-${dd}`, v]);
+        if (Number.isFinite(v)) pts.push(bar(`${yy}-${mm}-${dd}`, null, null, null, v));
       }
     }
     const cut = new Date(Date.now() - 740 * DAY).toISOString().slice(0, 10);
@@ -94,23 +100,34 @@ async function buildHourly() {
   try {
     const now = Math.floor(Date.now() / 1000);
     const j = await get(`https://dchart-api.vndirect.com.vn/dchart/history?resolution=60&symbol=VNINDEX&from=${now - 92 * 86400}&to=${now}`);
-    if (j.s === 'ok') series.VNI = j.t.map((t, i) => [t, j.c[i]]);
+    if (j.s === 'ok') series.VNI = j.t.map((t, i) => bar(t, j.o[i], j.h[i], j.l[i], j.c[i]));
   } catch (e) { console.warn('1h VNI', e.message); }
   return series;
 }
 
+const closeOnly = (series) => Object.fromEntries(Object.entries(series).map(([k, v]) => [k, v.map((b) => [b[0], b[4]])]));
+
 for (const tf of ['1d', '1h']) {
   const prev = await prevFile(tf);
-  let out = prev;
-  if (FORCE || !prev || Date.now() - prev.updatedAt > 55 * 60_000) {
+  let prevOhlc = null;
+  if (BASE) { try { prevOhlc = await get(`${BASE}chart-${tf}-ohlc.json`, false, 2); } catch { /* first deploy */ } }
+  if (!prevOhlc) { try { prevOhlc = JSON.parse(await readFile(OUT(`${tf}-ohlc`), 'utf8')); } catch { /* none */ } }
+
+  let out = prev, ohlc = prevOhlc;
+  if (FORCE || !prev || !prevOhlc || Date.now() - prev.updatedAt > 55 * 60_000) {
     const series = tf === '1d' ? await buildDaily() : await buildHourly();
-    // keep previous series for anything that failed this round
-    for (const [k, v] of Object.entries(prev?.series ?? {})) if (!series[k]?.length) series[k] = v;
-    if (Object.keys(series).length >= 10) out = { v: 1, tf, updatedAt: Date.now(), series };
-    else console.warn(`chart ${tf}: too few series, keeping previous`);
+    // keep previous bars for anything that failed this round
+    for (const [k, v] of Object.entries(prevOhlc?.series ?? {})) if (!series[k]?.length) series[k] = v;
+    if (Object.keys(series).length >= 10) {
+      const now = Date.now();
+      ohlc = { v: 1, tf, updatedAt: now, series };
+      out = { v: 1, tf, updatedAt: now, series: closeOnly(series) };
+    } else console.warn(`chart ${tf}: too few series, keeping previous`);
   }
-  if (!out) continue;
   await mkdir(dirname(OUT(tf)), { recursive: true });
-  await writeFile(OUT(tf), JSON.stringify(out));
-  console.log(`chart-${tf}: ${Object.keys(out.series).length} series · ${(JSON.stringify(out).length / 1024).toFixed(0)}KB${out === prev ? ' (carried over)' : ''}`);
+  for (const [name, data] of [[tf, out], [`${tf}-ohlc`, ohlc]]) {
+    if (!data) continue;
+    await writeFile(OUT(name), JSON.stringify(data));
+    console.log(`chart-${name}: ${Object.keys(data.series).length} series · ${(JSON.stringify(data).length / 1024).toFixed(0)}KB${data === prev || data === prevOhlc ? ' (carried over)' : ''}`);
+  }
 }

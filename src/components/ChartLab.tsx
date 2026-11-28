@@ -4,17 +4,22 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  createChart, createSeriesMarkers, LineSeries, LineStyle,
-  type IChartApi, type ISeriesApi, type SeriesMarker, type Time, type UTCTimestamp,
+  CandlestickSeries, createChart, createSeriesMarkers, LineSeries, LineStyle,
+  type IChartApi, type ISeriesApi, type SeriesMarker, type SeriesType, type Time, type UTCTimestamp,
 } from 'lightweight-charts';
 import type { Snapshot } from '../types';
-import { loadStatic, type ChartData, type FedData } from '../services/staticData';
+import { loadStatic, type ChartData, type FedData, type OhlcData } from '../services/staticData';
 import { corrLast, corrMatrix, returns, type Pt } from '../engine/correlation';
 import { INSTRUMENTS } from '../services/marketDataService';
 import { num, signed } from '../utils/format';
 
-type Tf = '1d' | '1h';
-type Mode = 'pct' | 'z' | 'raw';
+type Tf = '1d' | '4h' | '1h';
+/** which server file backs a timeframe (4H is aggregated from 1H in the browser) */
+type Src = '1d' | '1h';
+const srcOf = (tf: Tf): Src => (tf === '1d' ? '1d' : '1h');
+type Mode = 'pct' | 'z' | 'raw' | 'candle';
+type Bar = [string | number, number, number, number, number];
+const H4 = 4 * 3600;
 
 const LABEL: Record<string, string> = {
   ...Object.fromEntries(INSTRUMENTS.map((i) => [i.id, i.short])),
@@ -48,41 +53,85 @@ const PRESETS: Preset[] = [
 
 const RANGES: Record<Tf, { id: string; label: string; days: number }[]> = {
   '1d': [{ id: '1m', label: '1T', days: 31 }, { id: '3m', label: '3T', days: 92 }, { id: '6m', label: '6T', days: 183 }, { id: '1y', label: '1N', days: 366 }, { id: '2y', label: '2N', days: 740 }],
+  '4h': [{ id: '2w', label: '2 tuần', days: 14 }, { id: '1m', label: '1T', days: 31 }, { id: '3m', label: '3T', days: 92 }],
   '1h': [{ id: '1w', label: '1 tuần', days: 7 }, { id: '2w', label: '2 tuần', days: 14 }, { id: '1m', label: '1T', days: 31 }, { id: '3m', label: '3T', days: 92 }],
 };
+const TF_LABEL: Record<Tf, string> = { '1d': 'Ngày', '4h': '4 giờ', '1h': 'Giờ' };
+const DEFAULT_RANGE: Record<Tf, string> = { '1d': '6m', '4h': '1m', '1h': '2w' };
+const MA = [{ n: 20, color: '#38BDF8' }, { n: 50, color: '#E879F9' }];
 const VN_SHIFT = 7 * 3600; // show hourly bars in Vietnam time
 
 const LS = 'fr_chart';
 function loadPrefs() {
-  try { return JSON.parse(localStorage.getItem(LS) ?? 'null') as { ids: string[]; inv: string[]; tf: Tf; range: string; mode: Mode; preset: string | null } | null; } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(LS) ?? 'null') as { ids: string[]; inv: string[]; tf: Tf; range: string; mode: Mode; preset: string | null; ma?: number[] } | null; } catch { return null; }
 }
 
 const toTime = (t: string | number, tf: Tf): Time => (tf === '1d' ? (t as string) : ((t as number) + VN_SHIFT) as UTCTimestamp);
+interface LegendRow { id: string; v: number; raw: number; o?: number; h?: number; l?: number }
+const px = (v: number) => num(v, v > 1000 ? 0 : v > 20 ? 2 : 3);
 const tKey = (t: Time) => (typeof t === 'object' ? `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}` : t);
 
-/** Append/replace the last point with the live snapshot price */
-function withLive(id: string, s: Pt[], tf: Tf, snap: Snapshot): Pt[] {
+/** Append/replace the last bar with the live snapshot price (bar period = tf) */
+function withLiveBars(id: string, bars: Bar[], tf: Src, snap: Snapshot): Bar[] {
   const q = snap.quotes[id] ?? (id === 'USDVND' ? snap.vn?.usdvnd : undefined);
-  if (!q?.price || !s.length || q.stale) return s;
-  const out = s.slice();
-  if (tf === '1d') {
-    const d = new Date(q.marketTime || snap.generatedAt).toISOString().slice(0, 10);
-    if (d > (out.at(-1)![0] as string)) out.push([d, q.price]); else if (d === out.at(-1)![0]) out[out.length - 1] = [d, q.price];
-  } else {
-    const t = Math.floor((q.marketTime || snap.generatedAt) / 3600_000) * 3600;
-    if (t > (out.at(-1)![0] as number)) out.push([t, q.price]);
+  if (!q?.price || !bars.length || q.stale) return bars;
+  const out = bars.slice();
+  const last = out.at(-1)!;
+  const key: string | number = tf === '1d'
+    ? new Date(q.marketTime || snap.generatedAt).toISOString().slice(0, 10)
+    : Math.floor((q.marketTime || snap.generatedAt) / 3600_000) * 3600;
+  const p = q.price;
+  if (key === last[0]) out[out.length - 1] = [key, last[1], Math.max(last[2], p), Math.min(last[3], p), p];
+  else if (key > last[0]) out.push([key, last[4], Math.max(last[4], p), Math.min(last[4], p), p]);
+  return out;
+}
+
+/** 1H → 4H bars (UTC buckets 00/04/08/12/16/20) */
+function to4h(bars: Bar[]): Bar[] {
+  const out: Bar[] = [];
+  for (const b of bars) {
+    const k = Math.floor((b[0] as number) / H4) * H4;
+    const l = out.at(-1);
+    if (l && l[0] === k) { l[2] = Math.max(l[2], b[2]); l[3] = Math.min(l[3], b[3]); l[4] = b[4]; } else out.push([k, b[1], b[2], b[3], b[4]]);
   }
   return out;
 }
 
-function seriesFor(id: string, tf: Tf, data: ChartData | null, snap: Snapshot): Pt[] {
+/** closes as bars (o=h=l=c) for the close-only files */
+const asBars = (s: Pt[]): Bar[] => s.map(([t, v]) => [t, v, v, v, v]);
+
+function barsFor(id: string, tf: Tf, data: ChartData | OhlcData | null, snap: Snapshot): Bar[] {
+  const src = srcOf(tf);
+  let bars: Bar[];
   if (id === 'USDTD') {
     const h = snap.history?.USDTD ?? [];
-    if (tf === '1h') return h.map(([t, v]) => [Math.floor(t / 1000), v] as Pt);
-    return [...new Map(h.map(([t, v]) => [new Date(t).toISOString().slice(0, 10), v])).entries()];
+    const pts: Pt[] = src === '1h'
+      ? h.map(([t, v]) => [Math.floor(t / 1000), v])
+      : [...new Map(h.map(([t, v]) => [new Date(t).toISOString().slice(0, 10), v])).entries()];
+    bars = asBars(pts);
+  } else {
+    const s = data?.series[id] as (Pt | Bar)[] | undefined;
+    if (!s?.length) return [];
+    bars = s[0].length === 5 ? (s as Bar[]) : asBars(s as Pt[]);
+    bars = withLiveBars(id, bars, src, snap);
   }
-  const s = data?.series[id];
-  return s ? withLive(id, s, tf, snap) : [];
+  return tf === '4h' ? to4h(bars) : bars;
+}
+
+function seriesFor(id: string, tf: Tf, data: ChartData | null, snap: Snapshot): Pt[] {
+  return barsFor(id, tf, data, snap).map((b) => [b[0], b[4]]);
+}
+
+/** simple moving average of closes */
+function sma(bars: Bar[], n: number): Pt[] {
+  const out: Pt[] = [];
+  let sum = 0;
+  for (let i = 0; i < bars.length; i++) {
+    sum += bars[i][4];
+    if (i >= n) sum -= bars[i - n][4];
+    if (i >= n - 1) out.push([bars[i][0], sum / n]);
+  }
+  return out;
 }
 
 function transform(id: string, s: Pt[], mode: Mode, inv: boolean): Pt[] {
@@ -107,26 +156,29 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
   const [ids, setIds] = useState<string[]>(saved?.ids ?? PRESETS[0].ids);
   const [inv, setInv] = useState<string[]>(saved?.inv ?? PRESETS[0].inv);
   const [preset, setPreset] = useState<string | null>(saved ? saved.preset : PRESETS[0].id);
-  const [data, setData] = useState<Partial<Record<Tf, ChartData>>>({});
-  const [legend, setLegend] = useState<{ time: string; rows: { id: string; v: number; raw: number }[] } | null>(null);
+  const [data, setData] = useState<Partial<Record<Src, ChartData>>>({});
+  const [ohlc, setOhlc] = useState<Partial<Record<Src, OhlcData>>>({});
+  const [ma, setMa] = useState<number[]>(saved?.ma ?? [20]);
+  const [legend, setLegend] = useState<{ time: string; rows: LegendRow[] } | null>(null);
   const [picker, setPicker] = useState(false);
 
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
-  const lines = useRef<Map<string, ISeriesApi<'Line'>>>(new Map());
+  const lines = useRef<Map<string, ISeriesApi<SeriesType>>>(new Map());
   const rawAt = useRef<Map<string, Map<string | number, number>>>(new Map());
 
   useEffect(() => {
-    try { localStorage.setItem(LS, JSON.stringify({ ids, inv, tf, range, mode, preset })); } catch { /* ignore */ }
-  }, [ids, inv, tf, range, mode, preset]);
+    try { localStorage.setItem(LS, JSON.stringify({ ids, inv, tf, range, mode, preset, ma })); } catch { /* ignore */ }
+  }, [ids, inv, tf, range, mode, preset, ma]);
 
-  // hourly data is only fetched when first needed
+  // files are fetched only when first needed (hourly, OHLC for candles)
+  const src = srcOf(tf);
   useEffect(() => {
-    if (data[tf]) return;
     let alive = true;
-    void loadStatic(tf === '1d' ? 'chart-1d' : 'chart-1h').then((d) => { if (alive && d) setData((x) => ({ ...x, [tf]: d })); });
+    if (!data[src]) void loadStatic(src === '1d' ? 'chart-1d' : 'chart-1h').then((x) => { if (alive && x) setData((y) => ({ ...y, [src]: x })); });
+    if (mode === 'candle' && !ohlc[src]) void loadStatic(src === '1d' ? 'chart-1d-ohlc' : 'chart-1h-ohlc').then((x) => { if (alive && x) setOhlc((y) => ({ ...y, [src]: x })); });
     return () => { alive = false; };
-  }, [tf, data]);
+  }, [src, mode, data, ohlc]);
 
   // create the chart once
   useEffect(() => {
@@ -144,10 +196,12 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
     chart.current = c;
     c.subscribeCrosshairMove((p) => {
       if (!p.time || !p.seriesData.size) { setLegend(null); return; }
-      const rows: { id: string; v: number; raw: number }[] = [];
+      const rows: LegendRow[] = [];
       for (const [id, s] of lines.current) {
-        const d = p.seriesData.get(s) as { value?: number } | undefined;
-        if (d?.value == null) continue;
+        const d = p.seriesData.get(s) as { value?: number; open?: number; high?: number; low?: number; close?: number } | undefined;
+        if (!d) continue;
+        if (d.close != null) { rows.push({ id, v: d.close, raw: NaN, o: d.open, h: d.high, l: d.low }); continue; }
+        if (d.value == null) continue;
         rows.push({ id, v: d.value, raw: rawAt.current.get(id)?.get(tKey(p.time)) ?? NaN });
       }
       const t = p.time;
@@ -160,10 +214,13 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
   }, []);
 
   // (re)draw series
-  const d = data[tf] ?? null;
+  const d = data[src] ?? null;
+  const o = ohlc[src] ?? null;
+  const candle = mode === 'candle';
+  const ready = !!d && (!candle || !!o);
   useEffect(() => {
     const c = chart.current;
-    if (!c || !d) return;
+    if (!c || !d || (candle && !o)) return;
     for (const s of lines.current.values()) c.removeSeries(s);
     lines.current.clear();
     rawAt.current.clear();
@@ -175,36 +232,74 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
     c.applyOptions({
       leftPriceScale: { visible: anyYield },
       rightPriceScale: { visible: mode !== 'raw' },
-      timeScale: { timeVisible: tf === '1h', secondsVisible: false },
+      timeScale: { timeVisible: tf !== '1d', secondsVisible: false },
     });
+    const keyOf = (t: string | number) => (tf === '1d' ? t : (t as number) + VN_SHIFT);
+    const fmt = { type: 'custom' as const, minMove: 0.0001, formatter: px };
 
-    let first: ISeriesApi<'Line'> | null = null;
+    let first: ISeriesApi<SeriesType> | null = null;
     let firstPts: Pt[] = [];
-    for (const id of ids) {
+    ids.forEach((id, idx) => {
+      if (candle && idx === 0) {
+        const all = barsFor(id, tf, o, snapshot);
+        const bars = all.filter(([t]) => inWin(t));
+        if (bars.length < 2) return;
+        const real = bars.some((x) => x[2] !== x[3]);
+        let s: ISeriesApi<SeriesType>;
+        if (real) {
+          const cs = c.addSeries(CandlestickSeries, {
+            upColor: '#34D399', downColor: '#FB7185', borderUpColor: '#34D399', borderDownColor: '#FB7185',
+            wickUpColor: '#34D399', wickDownColor: '#FB7185', priceScaleId: 'right', priceFormat: fmt, title: LABEL[id] ?? id,
+          });
+          cs.setData(bars.map(([t, op, h, l, cl]) => ({ time: toTime(t, tf), open: op, high: h, low: l, close: cl })));
+          s = cs;
+        } else {
+          const ls = c.addSeries(LineSeries, { color: COLOR[id], lineWidth: 2, priceScaleId: 'right', priceFormat: fmt, title: `${LABEL[id] ?? id} (chỉ có giá đóng cửa)` });
+          ls.setData(bars.map(([t, , , , cl]) => ({ time: toTime(t, tf), value: cl })));
+          s = ls;
+        }
+        rawAt.current.set(id, new Map(bars.map(([t, , , , cl]) => [keyOf(t), cl])));
+        lines.current.set(id, s);
+        for (const m of MA.filter((x) => ma.includes(x.n))) {
+          // computed on the full history so the average is defined from the first visible bar
+          const pts = sma(all, m.n).filter(([t]) => inWin(t));
+          if (pts.length < 2) continue;
+          const ms = c.addSeries(LineSeries, { color: m.color, lineWidth: 1, priceScaleId: 'right', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt });
+          ms.setData(pts.map(([t, v]) => ({ time: toTime(t, tf), value: v })));
+          lines.current.set(`MA${m.n}`, ms);
+        }
+        first = s;
+        firstPts = bars.map((x) => [x[0], x[4]]);
+        return;
+      }
       const raw = seriesFor(id, tf, d, snapshot).filter(([t]) => inWin(t));
-      if (raw.length < 2) continue;
-      rawAt.current.set(id, new Map(raw.map(([t, v]) => [tf === '1d' ? t : (t as number) + VN_SHIFT, v])));
-      const pts = transform(id, raw, mode, inv.includes(id));
+      if (raw.length < 2) return;
+      rawAt.current.set(id, new Map(raw.map(([t, v]) => [keyOf(t), v])));
+      const overlay = mode === 'raw' || candle;
+      const pts = overlay ? raw : transform(id, raw, mode, inv.includes(id));
       const unit = mode === 'pct' ? (YIELD.has(id) ? ' bp' : '%') : '';
       const s = c.addSeries(LineSeries, {
         color: COLOR[id] ?? '#e2e8f0',
-        lineWidth: 2,
+        lineWidth: candle ? 1 : 2,
         lineStyle: inv.includes(id) ? LineStyle.Dashed : LineStyle.Solid,
-        priceScaleId: mode === 'raw' ? id : anyYield && YIELD.has(id) ? 'left' : 'right',
+        priceScaleId: overlay ? `ov-${id}` : anyYield && YIELD.has(id) ? 'left' : 'right',
         priceLineVisible: false,
-        lastValueVisible: true,
+        lastValueVisible: !candle,
         title: `${LABEL[id] ?? id}${inv.includes(id) ? ' ⇅' : ''}`,
-        priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => (mode === 'raw' ? num(v, v > 1000 ? 0 : 2) : `${v > 0 ? '+' : ''}${v.toFixed(mode === 'z' ? 2 : YIELD.has(id) ? 0 : 1)}${unit}`) },
+        priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => (overlay ? px(v) : `${v > 0 ? '+' : ''}${v.toFixed(mode === 'z' ? 2 : YIELD.has(id) ? 0 : 1)}${unit}`) },
       });
+      // overlay scales: own range per asset; "inverted" flips the scale instead of negating prices
+      if (overlay) c.priceScale(`ov-${id}`).applyOptions({ invertScale: inv.includes(id), scaleMargins: { top: 0.1, bottom: 0.1 } });
       s.setData(pts.map(([t, v]) => ({ time: toTime(t, tf), value: v })));
       lines.current.set(id, s);
       if (!first) { first = s; firstPts = raw; }
-    }
+    });
 
-    // markers: Fed decisions (daily) · USD red news (hourly), snapped to the first series' points
+    // markers: Fed decisions (daily) · USD red news (intraday), snapped to the first series' bars
     if (first && firstPts.length) {
+      const span = tf === '4h' ? H4 : 3600;
       const snapTo = (ms: number): Time | null => {
-        const p = firstPts.find(([t]) => (tf === '1d' ? Date.parse(t as string) + 86400_000 > ms : (t as number) * 1000 >= ms));
+        const p = firstPts.find(([t]) => (tf === '1d' ? Date.parse(t as string) + 86400_000 > ms : ((t as number) + span) * 1000 > ms));
         return p ? toTime(p[0], tf) : null;
       };
       const marks: SeriesMarker<Time>[] = [];
@@ -222,11 +317,11 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
           if (time) marks.push({ time, position: 'aboveBar', shape: 'circle', color: '#F43F5E', text: e.title.replace(/ m\/m| y\/y|Federal Funds Rate/g, (x) => (x.startsWith('Fed') ? 'FOMC' : '')).slice(0, 14) });
         }
       }
-      marks.sort((a, b) => (String(tKey(a.time)) < String(tKey(b.time)) ? -1 : 1));
+      marks.sort((x, y) => (String(tKey(x.time)) < String(tKey(y.time)) ? -1 : 1));
       createSeriesMarkers(first, marks);
     }
     c.timeScale().fitContent();
-  }, [d, ids, inv, mode, range, tf, snapshot, fed]);
+  }, [d, o, candle, ids, inv, mode, range, tf, snapshot, fed, ma]);
 
   // correlations
   const matrix = useMemo(() => (data['1d'] ? corrMatrix(Object.fromEntries(MATRIX.map((id) => [id, seriesFor(id, '1d', data['1d']!, snapshot)])), MATRIX) : null), [data, snapshot]);
@@ -253,8 +348,8 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
           <p className="text-[11px] text-slate-500">Nhiều tài sản trên cùng một thang đo để thấy chúng kéo – đẩy nhau. Đường nét đứt ⇅ = đã lật ngược.</p>
         </div>
         <div className="flex flex-wrap gap-1">
-          {(['1d', '1h'] as Tf[]).map((x) => (
-            <button key={x} className={chip(tf === x)} onClick={() => { setTf(x); setRange(x === '1d' ? '6m' : '1m'); }}>{x === '1d' ? 'Ngày' : 'Giờ'}</button>
+          {(['1d', '4h', '1h'] as Tf[]).map((x) => (
+            <button key={x} className={chip(tf === x)} onClick={() => { setTf(x); setRange(DEFAULT_RANGE[x]); }}>{TF_LABEL[x]}</button>
           ))}
           <span className="mx-1 w-px bg-slate-700" />
           {RANGES[tf].map((r) => <button key={r.id} className={chip(range === r.id)} onClick={() => setRange(r.id)}>{r.label}</button>)}
@@ -273,7 +368,10 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {ids.map((id) => (
           <span key={id} className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/60 py-0.5 pr-1 pl-2 text-[11px] text-slate-200">
-            <span className="h-2 w-2 rounded-full" style={{ background: COLOR[id] }} />{LABEL[id] ?? id}
+            <button onClick={() => candle && setIds((x) => [id, ...x.filter((i) => i !== id)])}
+              className={`flex items-center gap-1 ${candle && ids[0] === id ? 'font-bold text-amber-200' : ''}`} title={candle ? 'Vẽ nến cho tài sản này' : undefined}>
+              {candle && ids[0] === id ? '🕯' : <span className="h-2 w-2 rounded-full" style={{ background: COLOR[id] }} />}{LABEL[id] ?? id}
+            </button>
             <button onClick={() => { setPreset(null); setInv((x) => (x.includes(id) ? x.filter((i) => i !== id) : [...x, id])); }}
               className={`rounded px-1 ${inv.includes(id) ? 'bg-slate-700 text-amber-200' : 'text-slate-500'}`} title="Lật ngược đường này">⇅</button>
             <button onClick={() => toggle(id)} className="rounded px-1 text-slate-500 hover:text-rose-300" aria-label={`Bỏ ${LABEL[id]}`}>✕</button>
@@ -281,11 +379,22 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
         ))}
         {ids.length < 6 && <button onClick={() => setPicker(!picker)} className="rounded-lg border border-dashed border-slate-600 px-2 py-0.5 text-[11px] text-slate-400">＋ Thêm</button>}
         <div className="ml-auto flex gap-1">
-          {([['pct', '% thay đổi'], ['z', 'Chuẩn hóa'], ['raw', 'Giá thực']] as [Mode, string][]).map(([m, l]) => (
+          {([['candle', '🕯 Nến'], ['pct', '% thay đổi'], ['z', 'Chuẩn hóa'], ['raw', 'Giá thực']] as [Mode, string][]).map(([m, l]) => (
             <button key={m} className={chip(mode === m)} onClick={() => setMode(m)}>{l}</button>
           ))}
         </div>
       </div>
+      {candle && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span>Nến: <b className="text-amber-200">{LABEL[ids[0]] ?? ids[0] ?? '—'}</b>{ids.length > 1 && ' · chạm tên tài sản khác để đổi · các tài sản còn lại là đường mảnh, mỗi đường một thang riêng'}</span>
+          <span className="ml-auto flex gap-1">
+            {MA.map((m) => (
+              <button key={m.n} onClick={() => setMa((x) => (x.includes(m.n) ? x.filter((n) => n !== m.n) : [...x, m.n]))}
+                className={chip(ma.includes(m.n))}><span className="mr-1 inline-block h-0.5 w-3 align-middle" style={{ background: m.color }} />MA{m.n}</button>
+            ))}
+          </span>
+        </div>
+      )}
       {picker && (
         <div className="mt-2 flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-950/60 p-2 fade-in">
           {ALL.filter((i) => !ids.includes(i)).map((id) => (
@@ -298,20 +407,25 @@ export default function ChartLab({ snapshot, fed }: { snapshot: Snapshot; fed: F
 
       <div className="relative mt-2">
         <div ref={box} className="h-[300px] w-full sm:h-[380px]" />
-        {!d && <div className="skeleton absolute inset-0 rounded-xl" />}
+        {!ready && <div className="skeleton absolute inset-0 rounded-xl" />}
         <div className="pointer-events-none absolute top-1 left-1 z-10 rounded-lg bg-slate-950/70 px-2 py-1 text-[10px] leading-tight backdrop-blur">
           {legend ? (
             <>
               <div className="text-slate-400">{legend.time}</div>
-              {legend.rows.map((r) => (
-                <div key={r.id} className="num" style={{ color: COLOR[r.id] }}>
-                  {LABEL[r.id] ?? r.id} {mode === 'raw' ? num(r.v, r.v > 1000 ? 0 : 2) : `${r.v > 0 ? '+' : ''}${r.v.toFixed(mode === 'z' ? 2 : 1)}${mode === 'pct' ? (YIELD.has(r.id) ? 'bp' : '%') : 'σ'}`}
-                  {mode !== 'raw' && Number.isFinite(r.raw) && <span className="text-slate-500"> · {num(r.raw, r.raw > 1000 ? 0 : 2)}</span>}
+              {legend.rows.map((r) => r.o != null ? (
+                <div key={r.id} className="num text-slate-200">
+                  {LABEL[r.id] ?? r.id} <span className="text-slate-500">O</span>{px(r.o)} <span className="text-slate-500">H</span>{px(r.h!)} <span className="text-slate-500">L</span>{px(r.l!)} <span className="text-slate-500">C</span>
+                  <span className={r.v >= r.o ? 'text-emerald-400' : 'text-rose-400'}>{px(r.v)} ({signed((r.v / r.o - 1) * 100, 2)})</span>
+                </div>
+              ) : (
+                <div key={r.id} className="num" style={{ color: COLOR[r.id] ?? MA.find((m) => `MA${m.n}` === r.id)?.color }}>
+                  {LABEL[r.id] ?? r.id} {mode === 'raw' || candle ? px(r.v) : `${r.v > 0 ? '+' : ''}${r.v.toFixed(mode === 'z' ? 2 : 1)}${mode === 'pct' ? (YIELD.has(r.id) ? 'bp' : '%') : 'σ'}`}
+                  {mode !== 'raw' && !candle && Number.isFinite(r.raw) && <span className="text-slate-500"> · {px(r.raw)}</span>}
                 </div>
               ))}
             </>
           ) : (
-            <div className="text-slate-500">{mode === 'pct' ? 'Thay đổi % từ đầu khung (lợi suất: bp, trục trái)' : mode === 'z' ? 'Chuẩn hóa: số độ lệch chuẩn so với trung bình khung' : 'Giá thực, mỗi đường một thang riêng'}</div>
+            <div className="text-slate-500">{candle ? 'Nến Nhật · chạm/rê lên biểu đồ để xem Mở/Cao/Thấp/Đóng' : mode === 'pct' ? 'Thay đổi % từ đầu khung (lợi suất: bp, trục trái)' : mode === 'z' ? 'Chuẩn hóa: số độ lệch chuẩn so với trung bình khung' : 'Giá thực, mỗi đường một thang riêng'}</div>
           )}
         </div>
       </div>

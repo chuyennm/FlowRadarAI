@@ -50,12 +50,12 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Server-built market snapshot: always try network first, fall back to cache offline
-            urlPattern: ({ url }) => /\/data\/(snapshot|history|fed|chart-1d|chart-1h)\.json$/.test(url.pathname),
+            urlPattern: ({ url }) => /\/data\/(snapshot|history|fed|chart-1[dh](-ohlc)?)\.json$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'flowradar-snapshot',
               networkTimeoutSeconds: 6,
-              expiration: { maxEntries: 12, maxAgeSeconds: 7 * 24 * 3600 },
+              expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 3600 },
             },
           },
           {
