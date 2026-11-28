@@ -61,6 +61,16 @@ export interface Snapshot {
   curve?: YieldCurve | null;
   calendar?: { fetchedAt: number; events: CalendarEvent[] };
   history?: Record<string, [number, number][]>;
+  vn?: VnData;
+  health?: { at: number; fresh: number; total: number; failing: Record<string, number>; keptPrevious?: boolean };
+}
+
+export interface VnData {
+  vcb?: { buy: number; transfer: number; sell: number; at: number };
+  usdvnd?: Quote;
+  gold?: { sjc: { buy: number; sell: number }; ring?: { buy: number; sell: number } | null; at: number; source: string };
+  premium?: { world: number; abs: number; pct: number };
+  foreign?: { rows: { d: string; net: number; buy: number; sell: number }[]; at: number };
 }
 
 export type DataOrigin = 'live' | 'server' | 'cache' | 'bundled';

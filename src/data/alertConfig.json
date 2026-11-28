@@ -22,6 +22,13 @@
       "emoji": "⚠️",
       "name": "Pattern cảnh báo",
       "desc": "Khi một pattern nguy hiểm vừa xuất hiện: VIX bùng nổ, bán mọi thứ lấy USD, rã carry-trade, cú sốc dầu…"
+    },
+    {
+      "id": "health",
+      "topic": "flowradar-5cfd7c21-he-thong",
+      "emoji": "🩺",
+      "name": "Tình trạng hệ thống",
+      "desc": "Báo khi một nguồn dữ liệu lỗi liên tục quá 1 giờ (và khi đã khôi phục). Dành cho người quản trị app — không bắt buộc."
     }
   ]
 }

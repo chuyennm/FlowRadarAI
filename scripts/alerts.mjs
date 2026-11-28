@@ -47,7 +47,7 @@ const snap = JSON.parse(await readFile(SNAP, 'utf8'));
 const now = Date.now();
 const st = {
   regime: null, candidate: null, candidateHits: 0,
-  sentNews: {}, activePatterns: [], patternSentAt: {},
+  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {},
   ...(snap.alerts ?? {}),
 };
 const out = [];
@@ -110,6 +110,34 @@ if (fresh.length && st.activePatterns !== null && snap.alerts) {
   for (const p of fresh) st.patternSentAt[p.id] = now;
 }
 st.activePatterns = active.map((p) => p.id);
+
+// ── 4. Data health: a source failing ≥ 60 min → one alert; recovery → one "OK" note ─────
+const SRC = {
+  'gold-api': 'Gold-API (vàng spot)', vndirect: 'VNDirect (VN-Index)', treasury: 'US Treasury (lợi suất 2Y, đường cong)',
+  coingecko: 'CoinGecko (USDT.D)', calendar: 'ForexFactory (lịch tin)', vcb: 'Vietcombank (tỷ giá)',
+  'yahoo:USDVND': 'Yahoo (USD/VND)', pnj: 'PNJ (giá vàng SJC)', foreign: 'VNDirect (khối ngoại)',
+};
+const srcName = (k) => SRC[k] ?? (k.startsWith('quote:') ? `Giá ${NAMES[k.slice(6)] ?? k.slice(6)}` : k);
+const failing = snap.health?.failing ?? {};
+const longFail = Object.entries(failing).filter(([k, since]) => now - since >= 60 * 60_000 && !st.healthSent[k]).map(([k]) => k);
+const recovered = Object.keys(st.healthSent).filter((k) => !failing[k]);
+if (longFail.length) {
+  out.push(['health', {
+    title: `🩺 ${longFail.length} nguồn dữ liệu lỗi > 1 giờ`,
+    message: longFail.map((k) => `• ${srcName(k)} — từ ${vnTime(failing[k])}`).join('\n') + '\nApp đang hiển thị giá trị cũ cho các mục này.',
+    tags: ['warning'], priority: 3,
+  }]);
+  for (const k of longFail) st.healthSent[k] = now;
+}
+if (recovered.length) {
+  out.push(['health', {
+    title: '✅ Nguồn dữ liệu đã khôi phục',
+    message: recovered.map((k) => `• ${srcName(k)}`).join('\n'),
+    tags: ['white_check_mark'], priority: 2,
+  }]);
+  for (const k of recovered) delete st.healthSent[k];
+}
+if (snap.health?.keptPrevious) console.warn('snapshot kept previous values (too few fresh quotes)');
 
 // ── send & persist ──────────────────────────────────────────────────────────────────────
 let failed = 0;

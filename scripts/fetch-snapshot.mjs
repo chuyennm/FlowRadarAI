@@ -34,6 +34,9 @@ async function getJson(url, tries = 3, asText = false) {
   throw lastErr;
 }
 
+/** Source keys that failed in this run → snapshot.health (alerts.mjs notifies when it persists) */
+const failed = new Set();
+
 const round = (v, d = 6) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
 
 function pointAtOrBefore(ts, closes, target) {
@@ -149,7 +152,7 @@ async function main() {
         source: 'gold-api+yahoo',
       };
     }
-  } catch (e) { console.warn('gold-api failed', e.message); }
+  } catch (e) { failed.add('gold-api'); console.warn('gold-api failed', e.message); }
 
   // VN-Index: Yahoo history is sparse → VNDirect dchart (daily OHLC, CORS-friendly)
   try {
@@ -174,7 +177,7 @@ async function main() {
       };
       quotes.VNI = { ...buildQuote(resp, { kind: 'index' }), source: 'vndirect' };
     }
-  } catch (e) { console.warn('vndirect failed', e.message); }
+  } catch (e) { failed.add('vndirect'); console.warn('vndirect failed', e.message); }
 
   // US Treasury official daily par yield curve → US02Y (+ curve shape today vs ~1 month ago)
   let curve = prev?.curve ?? null;
@@ -225,7 +228,7 @@ async function main() {
         monthAgoDate: monthRow.t,
       };
     }
-  } catch (e) { console.warn('treasury failed', e.message); }
+  } catch (e) { failed.add('treasury'); console.warn('treasury failed', e.message); }
 
   // USDT dominance (CoinGecko global) + rolling history kept across runs
   try {
@@ -258,7 +261,7 @@ async function main() {
       totalMcapChangePct: round(totalChg, 3),
     };
     prev = { ...prev, history: { ...(prev?.history ?? {}), USDTD: thinned } };
-  } catch (e) { console.warn('coingecko global failed', e.message); }
+  } catch (e) { failed.add('coingecko'); console.warn('coingecko global failed', e.message); }
 
   // Economic calendar (ForexFactory weekly feed, no browser CORS) — fetched at most ~hourly
   // because the feed is rate limited. Events from previous runs are kept so that "next week"
@@ -273,6 +276,7 @@ async function main() {
         if (Array.isArray(list)) { fresh.push(...list); okFetch = true; }
       } catch { /* nextweek is only published near the weekend */ }
     }
+    if (!okFetch) failed.add('calendar');
     if (okFetch) {
       const key = (e) => `${e.country}|${e.title}|${e.date}`;
       const map = new Map((calendar.events ?? []).map((e) => [key(e), e]));
@@ -288,17 +292,73 @@ async function main() {
     }
   }
 
+
+  // ── Vietnam: Vietcombank USD/VND, SJC gold (PNJ board), foreign net flows on HOSE ──────
+  const vn = { ...(prev?.vn ?? {}) };
+  try {
+    const xml = await getJson('https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx', 2, true);
+    const m = xml.match(/CurrencyCode="USD"[^>]*Buy="([\d,.]+)"[^>]*Transfer="([\d,.]+)"[^>]*Sell="([\d,.]+)"/);
+    const num = (x) => parseFloat(x.replace(/,/g, ''));
+    if (!m) throw new Error('USD row not found');
+    vn.vcb = { buy: num(m[1]), transfer: num(m[2]), sell: num(m[3]), at: Date.now() };
+  } catch (e) { failed.add('vcb'); console.warn('vietcombank failed', e.message); }
+  try {
+    const j = await getJson('https://query1.finance.yahoo.com/v8/finance/chart/VND%3DX?range=3mo&interval=1d');
+    const r = j.chart?.result?.[0];
+    if (r?.meta) vn.usdvnd = buildQuote(r, { kind: 'fx' });
+  } catch (e) { failed.add('yahoo:USDVND'); console.warn('usdvnd failed', e.message); }
+  try {
+    const j = await getJson('https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00');
+    const pick = (code) => j.data?.find((d) => d.masp === code);
+    // PNJ quotes thousand VND per chỉ → ×10 000 = VND per lượng
+    const toLuong = (d) => (d ? { buy: d.giamua * 10_000, sell: d.giaban * 10_000 } : null);
+    const sjc = toLuong(pick('SJC'));
+    if (!sjc || sjc.sell < 3e7 || sjc.sell > 1e9) throw new Error('SJC price out of range');
+    const [dd, mm, yy, hh = 0, mi = 0] = (j.updateDate ?? '').split(/[/: ]/).map(Number);
+    vn.gold = {
+      sjc, ring: toLuong(pick('N24K')),
+      at: yy ? Date.UTC(yy, mm - 1, dd, hh - 7, mi) : Date.now(),
+      source: 'PNJ (TP.HCM)',
+    };
+  } catch (e) { failed.add('pnj'); console.warn('pnj gold failed', e.message); }
+  // Premium of SJC over world gold converted at Vietcombank's selling rate (1 lượng = 1.20565 oz)
+  if (vn.gold?.sjc && quotes.XAU?.price && vn.vcb?.sell) {
+    const world = quotes.XAU.price * vn.vcb.sell * 1.20565;
+    vn.premium = { world: Math.round(world), abs: Math.round(vn.gold.sjc.sell - world), pct: round((vn.gold.sjc.sell / world - 1) * 100, 2) };
+    const now = Date.now();
+    const hist = (prev?.history?.SJCPREM ?? []).filter((p) => p[0] > now - 120 * DAY);
+    hist.push([now, vn.premium.pct]);
+    const thinned = hist.filter((p, i) => i === hist.length - 1 || hist[i + 1][0] - p[0] > 6 * 3600_000);
+    prev = { ...prev, history: { ...(prev?.history ?? {}), SJCPREM: thinned } };
+  }
+  try {
+    const j = await getJson('https://api-finfo.vndirect.com.vn/v4/foreigns?q=code:VNINDEX&sort=tradingDate&size=30', 2);
+    const rows = (j.data ?? []).map((d) => ({ d: d.tradingDate, net: Math.round(d.netVal), buy: Math.round(d.buyVal), sell: Math.round(d.sellVal) }));
+    if (!rows.length) throw new Error('empty');
+    vn.foreign = { rows: rows.reverse(), at: Date.now() };
+  } catch (e) { failed.add('foreign'); console.warn('foreign flows failed', e.message); }
+
   // Keep stale values for anything that failed this round so the app never shows holes
   for (const inst of instruments) {
     if (!quotes[inst.id] && prev?.quotes?.[inst.id]) quotes[inst.id] = { ...prev.quotes[inst.id], stale: true };
+    if (!quotes[inst.id] || quotes[inst.id].stale) failed.add(`quote:${inst.id}`);
   }
+
+  // failing source → first time it was seen failing (carried across runs)
+  const prevFailing = prev?.health?.failing ?? {};
+  const health = {
+    at: Date.now(),
+    fresh: Object.values(quotes).filter((q) => !q.stale).length,
+    total: instruments.length,
+    failing: Object.fromEntries([...failed].map((k) => [k, prevFailing[k] ?? Date.now()])),
+  };
 
   const ok = Object.values(quotes).filter((q) => !q.stale).length;
   if (ok < 8) {
     console.error(`Only ${ok} fresh quotes – refusing to overwrite snapshot`);
     if (prev?.quotes) {
       await mkdir(dirname(OUT), { recursive: true });
-      await writeFile(OUT, JSON.stringify(prev));
+      await writeFile(OUT, JSON.stringify({ ...prev, health: { ...health, keptPrevious: true } }));
     }
     process.exit(prev?.quotes ? 0 : 1);
   }
@@ -309,6 +369,8 @@ async function main() {
     quotes,
     curve,
     calendar,
+    vn,
+    health,
     alerts: prev?.alerts ?? null,
     history: prev?.history ?? {},
   };

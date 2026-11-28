@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: write # keep-alive: re-enable this scheduled workflow (GitHub disables crons after 60 idle days)
   pages: write
   id-token: write
 
@@ -44,6 +45,26 @@ jobs:
 
       - name: Push alerts (ntfy) – regime change, USD red news, warning patterns
         run: node scripts/alerts.mjs || echo "::warning::alerts step failed"
+
+      - name: Regime history & track record (backfills 2 years on first run)
+        env:
+          PREV_HISTORY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/history.json
+        run: node scripts/history.mjs || echo "::warning::history step failed"
+
+      - name: Fed rate cycle (FRED, refreshed every ~6h)
+        env:
+          PREV_FED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/fed.json
+        run: node scripts/fed-cycle.mjs || echo "::warning::fed cycle step failed"
+
+      - name: Keep the schedule alive (once a day)
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" = "00" ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable" && echo "schedule re-enabled"
+          fi
+        continue-on-error: true
 
       - name: Build
         env:

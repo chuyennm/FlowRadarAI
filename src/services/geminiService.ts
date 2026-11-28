@@ -2,6 +2,7 @@
  * Gemini client — 100% browser-side BYOK. The key lives in localStorage and is sent ONLY to
  * generativelanguage.googleapis.com (header x-goog-api-key, never in the URL).
  */
+import { latest } from './staticData';
 import type { AiAnalysis, ChatMsg, MarketState, RegimeResult } from '../types';
 import { BY_ID, INSTRUMENTS } from './marketDataService';
 import { REGIMES } from '../engine/regimeCopy';
@@ -152,7 +153,22 @@ export function compactPayload(state: MarketState, r: RegimeResult): string {
         .map((e) => `${e.title} ${new Date(e.t).toISOString().slice(5, 16)}Z f${e.forecast || '?'} p${e.previous || '?'}`)
         .join('; ') || 'none'
     }`,
-  ].join('\n');
+    fedLine(),
+    vnLine(state),
+  ].filter(Boolean).join('\n');
+}
+
+function fedLine() {
+  const f = latest.fed?.current;
+  if (!f) return '';
+  return `Fed cycle: phase=${f.phase} rate=${f.rate}% last=${f.lastMove?.bp}bp@${f.lastMove?.d} cycleMoves=${f.moves} 2Y-FF=${f.spread} CPI=${f.cpi.v}% corePCE=${f.corePce.v}% UR=${f.unrate.v}% sahm=${f.sahm} 10Y2Y=${f.curve.v}`;
+}
+
+function vnLine(state: MarketState) {
+  const v = state.snapshot.vn;
+  if (!v) return '';
+  const net5 = (v.foreign?.rows ?? []).slice(-5).reduce((s, r) => s + r.net, 0);
+  return `Vietnam: USDVND VCB sell ${v.vcb?.sell ?? '?'} 7d ${v.usdvnd?.change7d?.toFixed(2) ?? '?'}%; SJC premium ${v.premium?.pct ?? '?'}%; foreign net 5d ${(net5 / 1e9).toFixed(0)}bn VND`;
 }
 
 const BRIEF_SYSTEM = `Bạn là chiến lược gia vĩ mô cấp tổ chức (institutional macro strategist), chuyên theo dõi dòng tiền liên thị trường.

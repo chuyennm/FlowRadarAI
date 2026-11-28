@@ -16,6 +16,10 @@
 | **Tiết kiệm token** | Chỉ tự gọi AI khi: đổi pha · cú sốc (DXY ≥0.8%, Vàng ≥2%, CK ≥2%, BTC ≥4% kể từ lần trước) · quá 4 giờ. Còn lại dùng bản cache trong IndexedDB. Có nút **Phân Tích Lại Ngay**. |
 | **Hỏi đáp vĩ mô** | Drawer chat được nạp sẵn snapshot thị trường realtime, lưu lịch sử trên máy. |
 | **PWA** | Cài lên điện thoại: Android/Desktop dùng prompt gốc, iOS có hướng dẫn 2 bước, tự ẩn khi đã cài. Service Worker + IndexedDB → mở tức thì, chạy offline. |
+- **Chu kỳ lãi suất Fed** (tầm nhìn 6–24 tháng): xếp pha Đáy → Đầu tăng → Cuối tăng → Đỉnh → Đầu giảm → Đang giảm từ chuỗi quyết định lãi suất thực của Fed (FRED, từ 1982), kèm 2Y−Fed, CPI, PCE lõi, thất nghiệp, quy tắc Sahm, đường cong 10Y−2Y và thống kê S&P/vàng 12–24 tháng sau mỗi pha từ 1985. Đổi pha → push.
+- **Dòng tiền Việt Nam**: tỷ giá Vietcombank & liên ngân hàng, vàng SJC/nhẫn (PNJ), chênh SJC so với thế giới, khối ngoại HOSE 30 phiên.
+- **Kiểm chứng engine**: chạy lại engine trên giá đóng cửa 2 năm + ghi trực tiếp mỗi ngày; đo lợi nhuận 1/5/20 phiên sau mỗi pha, tỷ lệ đúng hướng so với nền và sai số 2σ.
+- **Tự giám sát**: kênh ntfy 🩺 báo khi nguồn dữ liệu lỗi > 1 giờ; workflow tự bật lại lịch cron mỗi ngày (GitHub tắt cron sau 60 ngày repo không hoạt động).
 
 ## Kiến trúc dữ liệu
 

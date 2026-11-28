@@ -14,6 +14,10 @@ import { InstallSmartBar, IosInstallGuide } from './components/InstallAppButton'
 import { EconomicCalendar, NextRedNewsChip } from './components/EconomicCalendar';
 import { IndicatorSheet, PatternLibrary } from './components/Learn';
 import { NotifyModal } from './components/NotifyModal';
+import { FedCycle } from './components/FedCycle';
+import { VietnamPanel } from './components/VietnamPanel';
+import { TrackRecord } from './components/TrackRecord';
+import { useStatic } from './hooks/useStatic';
 
 function Skeleton() {
   return (
@@ -28,6 +32,8 @@ export default function App() {
   const m = useMarket();
   const ai = useAi(m.state, m.regime1d);
   const pwa = usePWAInstall();
+  const fed = useStatic('fed');
+  const history = useStatic('history');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
@@ -46,6 +52,7 @@ export default function App() {
   useEffect(() => {
     const h = location.hash.replace('#', '');
     if (h === 'ai' || h === 'markets' || h === 'calendar') setTab(h);
+    else if (['fed', 'vietnam', 'track'].includes(h)) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 1500);
   }, []);
 
   const go = useCallback((t: Tab) => {
@@ -81,13 +88,19 @@ export default function App() {
 
             <LiquidityCompass snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
 
+            <FedCycle fed={fed} events={m.state.snapshot.calendar?.events} />
+
             <div id="markets" className="scroll-mt-20">
               <MarketBoard snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
             </div>
 
+            <VietnamPanel snapshot={m.state.snapshot} />
+
             <EconomicCalendar calendar={m.state.snapshot.calendar} onNotify={() => setNotifyOpen(true)} />
 
             <PatternLibrary quotes={m.state.snapshot.quotes} onLearn={setInfoId} />
+
+            <TrackRecord history={history} />
 
             {m.state.errors.length > 0 && (
               <details className="text-[11px] text-slate-500">
@@ -97,7 +110,7 @@ export default function App() {
             )}
 
             <footer className="border-t border-slate-800 pt-4 pb-2 text-center text-[11px] leading-relaxed text-slate-600">
-              Dữ liệu: Yahoo Finance · US Treasury · CoinGecko · Gold-API · VNDirect · ForexFactory. Có thể trễ 15 phút.
+              Dữ liệu: Yahoo Finance · US Treasury · FRED · CoinGecko · Gold-API · VNDirect · Vietcombank · PNJ · ForexFactory. Có thể trễ 15 phút.
               <br />FlowRadar AI chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
             </footer>
           </>
