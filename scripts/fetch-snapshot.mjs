@@ -150,6 +150,7 @@ async function main() {
         low52: round(fut.low52 * ratio),
         spark: fut.spark.map((v) => round(v * ratio, 4)),
         source: 'gold-api+yahoo',
+        basis: round(ratio, 6), // spot / futures → lets the app convert futures history to spot levels
       };
     }
   } catch (e) { failed.add('gold-api'); console.warn('gold-api failed', e.message); }

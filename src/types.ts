@@ -34,6 +34,8 @@ export interface Quote {
   stale?: boolean;
   live?: boolean;
   totalMcapChangePct?: number;
+  /** XAU only: spot / futures price ratio */
+  basis?: number;
 }
 
 export interface YieldCurve {

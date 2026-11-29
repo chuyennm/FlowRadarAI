@@ -19,6 +19,7 @@ const { evaluatePatterns } = await imp('src/engine/patterns.ts');
 const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
 const { newsInfo } = await imp('src/data/newsGlossary.ts');
 const { assessForeign, finalRows } = await imp('src/engine/foreignFlow.ts');
+const { analyzeGold } = await imp('src/engine/goldAnalysis.ts');
 const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
 const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
@@ -48,7 +49,7 @@ const snap = JSON.parse(await readFile(SNAP, 'utf8'));
 const now = Date.now();
 const st = {
   regime: null, candidate: null, candidateHits: 0,
-  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null,
+  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null, goldSent: {},
   ...(snap.alerts ?? {}),
 };
 const out = [];
@@ -167,6 +168,31 @@ if (flow && flow.d !== st.foreignSent && now - Date.parse(flow.d) < 4 * 86400_00
   }]);
   st.foreignSent = flow.d;
 }
+
+// ── 6. Gold: price reaching a scenario zone, 20-day break, unusual range (market open only) ─
+try {
+  const gold = JSON.parse(await readFile(resolve(root, 'public/data/gold.json'), 'utf8'));
+  const q = snap.quotes.XAU;
+  const open = q && !q.stale && now - q.marketTime < 2 * 3600_000 && now - gold.updatedAt < 3 * 86400_000;
+  if (open) {
+    const g = analyzeGold(gold, q.price, q.basis ?? 1);
+    const n = (v) => Math.round(v).toLocaleString('en-US');
+    const today = new Date(now).toISOString().slice(0, 10);
+    const once = (k) => { if (st.goldSent[k] === today) return false; st.goldSent[k] = today; return true; };
+    const TR = { UP: '▲ tăng', DOWN: '▼ giảm', RANGE: '↔ đi ngang' };
+    const ctx = `Tháng ${TR[g.m.trend]} · Tuần ${TR[g.w.trend]} · Ngày ${TR[g.d.trend]}`;
+    const send = (title, lines, priority) => out.push(['gold', { title, message: [...lines, ctx].join('\n'), tags: ['moneybag'], priority, click: `${cfg.appUrl}#gold` }]);
+    for (const s of g.scenarios) {
+      if (s.inZone && g.stance !== 'STAND_ASIDE' && once(`zone-${s.side}`)) {
+        send(`🎯 Vàng ${n(q.price)} vào vùng ${s.side === 'BUY' ? 'MUA' : 'BÁN'} ${n(s.zone[0])}–${n(s.zone[1])}`,
+          [`Kịch bản sai nếu qua ${n(s.stop)} · mục tiêu ${n(s.target)} · lời:lỗ ${s.rr.toFixed(1)}:1`, 'Chờ nến xác nhận, kiểm tra checklist trước khi vào.'], 4);
+      }
+    }
+    if (q.price > g.d.hi20 && once('break-up')) send(`⚡ Vàng ${n(q.price)} vượt đỉnh 20 ngày (${n(g.d.hi20)})`, ['Breakout — đừng đuổi giá, chờ phản ứng quanh đỉnh cũ.'], 4);
+    if (q.price < g.d.lo20 && once('break-down')) send(`⚡ Vàng ${n(q.price)} thủng đáy 20 ngày (${n(g.d.lo20)})`, ['Breakdown — không bắt đáy khi chưa có tín hiệu.'], 4);
+    if (g.dayMoveAtr >= 1.5 && once('spike')) send(`🌪️ Vàng biến động mạnh ${g.dayMove >= 0 ? '+' : ''}${g.dayMove.toFixed(2)}%`, [`Biên độ gấp ${g.dayMoveAtr.toFixed(1)} lần bình thường — dễ quét dừng lỗ, giảm khối lượng.`], 4);
+  }
+} catch (e) { console.warn('gold alerts skipped', e.message); }
 
 // ── send & persist ──────────────────────────────────────────────────────────────────────
 let failed = 0;

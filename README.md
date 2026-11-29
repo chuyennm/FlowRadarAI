@@ -21,6 +21,7 @@
 - **Kiểm chứng engine**: chạy lại engine trên giá đóng cửa 2 năm + ghi trực tiếp mỗi ngày; đo lợi nhuận 1/5/20 phiên sau mỗi pha, tỷ lệ đúng hướng so với nền và sai số 2σ.
 - **Tự giám sát**: kênh ntfy 🩺 báo khi nguồn dữ liệu lỗi > 1 giờ; workflow tự bật lại lịch cron mỗi ngày (GitHub tắt cron sau 60 ngày repo không hoạt động).
 - **Báo khối ngoại** (kênh ntfy riêng): mua/bán ròng HOSE trên 1.000 tỷ và gấp đôi trung vị 20 phiên, hoặc chuỗi 5/10/15 phiên cùng chiều trên 2.500 tỷ; chỉ xét phiên đã đóng (sau 15:30).
+- **Bàn phân tích Vàng**: xu hướng/đi ngang khung Ngày–Tuần–Tháng (EMA, ADX, ATR, đỉnh đáy), kịch bản mua/bán có vùng chờ – mức vô hiệu – mục tiêu, trạng thái đứng ngoài, cảnh báo đột biến, máy tính khối lượng theo rủi ro, phân tích Gemini, và kênh ntfy khi giá chạm vùng.
 
 ## Kiến trúc dữ liệu
 

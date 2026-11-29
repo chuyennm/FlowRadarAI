@@ -131,3 +131,44 @@ for (const tf of ['1d', '1h']) {
     console.log(`chart-${name}: ${Object.keys(data.series).length} series · ${(JSON.stringify(data).length / 1024).toFixed(0)}KB${data === prev || data === prevOhlc ? ' (carried over)' : ''}`);
   }
 }
+
+// ── Gold desk: daily 2y · weekly 5y · monthly 10y (COMEX futures OHLC) → gold.json ──────
+{
+  const OUTG = resolve(root, 'public/data/gold.json');
+  let prev = null;
+  if (BASE) { try { prev = await get(`${BASE}gold.json`, false, 2); } catch { /* first deploy */ } }
+  if (!prev) { try { prev = JSON.parse(await readFile(OUTG, 'utf8')); } catch { /* none */ } }
+  let out = prev;
+  if (FORCE || !prev || Date.now() - prev.updatedAt > 55 * 60_000) {
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=${now - Math.round(10.1 * 365.25 * 86400)}&period2=${now}&interval=1d`);
+      const r = j.chart.result[0];
+      const off = (r.meta.gmtoffset ?? 0) * 1000;
+      const q = r.indicators.quote[0];
+      const rows = [];
+      r.timestamp.forEach((t, i) => {
+        if (q.close[i] == null) return;
+        rows.push(bar(new Date(t * 1000 + off).toISOString().slice(0, 10), q.open[i], q.high[i], q.low[i], q.close[i]));
+      });
+      const all = [...new Map(rows.map((b) => [b[0], b])).values()];
+      // weekly (Mon-keyed) and monthly bars aggregated from the daily ones
+      const agg = (keyOf) => {
+        const out = [];
+        for (const b of all) {
+          const k = keyOf(b[0]);
+          const l = out.at(-1);
+          if (l && l[0] === k) { l[2] = Math.max(l[2], b[2]); l[3] = Math.min(l[3], b[3]); l[4] = b[4]; } else out.push([k, b[1], b[2], b[3], b[4]]);
+        }
+        return out;
+      };
+      const monday = (d) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+      const [d, w, m] = [all.slice(-504), agg(monday).slice(-262), agg((x) => `${x.slice(0, 7)}-01`)];
+      if (d.length > 200 && w.length > 100 && m.length > 60) out = { v: 1, updatedAt: Date.now(), d, w, m };
+    } catch (e) { console.warn('gold history failed', e.message); }
+  }
+  if (out) {
+    await writeFile(OUTG, JSON.stringify(out));
+    console.log(`gold: d${out.d.length} w${out.w.length} m${out.m.length}${out === prev ? ' (carried over)' : ''}`);
+  }
+}

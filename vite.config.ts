@@ -40,6 +40,7 @@ export default defineConfig({
         shortcuts: [
           { name: 'Nhận định AI', short_name: 'AI', url: `${base}#ai` },
           { name: 'Bảng thị trường', short_name: 'Thị trường', url: `${base}#markets` },
+          { name: 'Phân tích Vàng', short_name: 'Vàng', url: `${base}#gold` },
           { name: 'Biểu đồ liên thị trường', short_name: 'Biểu đồ', url: `${base}#chart` },
         ],
       },
@@ -50,12 +51,12 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Server-built market snapshot: always try network first, fall back to cache offline
-            urlPattern: ({ url }) => /\/data\/(snapshot|history|fed|chart-1[dh](-ohlc)?)\.json$/.test(url.pathname),
+            urlPattern: ({ url }) => /\/data\/(snapshot|gold|history|fed|chart-1[dh](-ohlc)?)\.json$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'flowradar-snapshot',
               networkTimeoutSeconds: 6,
-              expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 3600 },
+              expiration: { maxEntries: 20, maxAgeSeconds: 7 * 24 * 3600 },
             },
           },
           {

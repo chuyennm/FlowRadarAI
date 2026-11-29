@@ -253,3 +253,36 @@ export async function testKey(): Promise<string> {
   const res = await generate({ system: 'Reply with: OK', contents: [{ role: 'user', parts: [{ text: 'ping' }] }], maxTokens: 20 });
   return res.text;
 }
+
+// ── Gold desk: multi-timeframe narrative on top of the rule-based numbers ───────────────
+const GOLD_SYSTEM = `Bạn là chuyên viên phân tích vàng cho một nhà giao dịch muốn TRÁNH scalp và giao dịch có kỷ luật.
+Dữ liệu gồm: số liệu kỹ thuật khung Tháng/Tuần/Ngày do engine tính, kịch bản theo quy tắc, và bối cảnh vĩ mô.
+Quy tắc bắt buộc: chỉ dùng các mức giá có trong dữ liệu (không tự bịa mức mới, không bịa tin tức); mọi vùng mua/bán phải ghi kèm điều kiện xác nhận và mức vô hiệu; nếu không có lợi thế rõ ràng thì nói thẳng là đứng ngoài; không khuyên khối lượng hay đòn bẩy; không hứa hẹn xác suất thắng.
+Trả lời TIẾNG VIỆT, tối đa 320 từ, đúng các mục sau:
+**Bức tranh lớn (Tháng):** ...
+**Tuần:** ...
+**Ngày:** xu hướng hay đi ngang, ...
+**Bối cảnh vĩ mô:** DXY, lợi suất, Fed, tin sắp ra ảnh hưởng vàng thế nào.
+**Kịch bản chính:** vùng – điều kiện – vô hiệu – mục tiêu.
+**Kịch bản ngược lại:** điều gì xảy ra thì quan điểm trên sai.
+**Nên đứng ngoài khi:** ...
+**Góc nhìn phản biện:** 1–2 câu chỉ ra điểm yếu của chính phân tích này.`;
+
+export async function runGold(
+  state: MarketState,
+  r: RegimeResult,
+  goldData: string,
+  onChunk?: (t: string) => void,
+  signal?: AbortSignal,
+) {
+  const res = await generate({
+    system: GOLD_SYSTEM,
+    contents: [{ role: 'user', parts: [{ text: `${goldData}\n--- Macro ---\n${compactPayload(state, r)}` }] }],
+    maxTokens: 1800,
+    temperature: 0.4,
+    onChunk,
+    signal,
+  });
+  if (!res.text) throw new GeminiError('Gemini không trả về nội dung');
+  return { text: res.text, model: settings.getModel(), tokens: (res.usage?.promptTokenCount ?? 0) + (res.usage?.candidatesTokenCount ?? 0) };
+}

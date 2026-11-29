@@ -43,6 +43,11 @@ jobs:
           # Bundle the freshest snapshot as the offline first-paint fallback
           cp public/data/snapshot.json src/data/fallbackSnapshot.json
 
+      - name: Cross-market chart history (1D 2y / 1H 3mo, rebuilt ~hourly)
+        env:
+          PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
+        run: node scripts/chart-data.mjs || echo "::warning::chart data step failed"
+
       - name: Push alerts (ntfy) – regime change, USD red news, warning patterns
         run: node scripts/alerts.mjs || echo "::warning::alerts step failed"
 
@@ -55,11 +60,6 @@ jobs:
         env:
           PREV_FED_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/fed.json
         run: node scripts/fed-cycle.mjs || echo "::warning::fed cycle step failed"
-
-      - name: Cross-market chart history (1D 2y / 1H 3mo, rebuilt ~hourly)
-        env:
-          PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
-        run: node scripts/chart-data.mjs || echo "::warning::chart data step failed"
 
       - name: Keep the schedule alive (once a day)
         if: github.event_name == 'schedule'

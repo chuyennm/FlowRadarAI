@@ -31,6 +31,13 @@
       "desc": "Sau phiên HOSE (từ 15:30): khi khối ngoại mua hoặc bán ròng trên 1.000 tỷ và gấp đôi mức thường lệ, hoặc mua/bán liên tiếp 5, 10, 15 phiên với tổng trên 2.500 tỷ."
     },
     {
+      "id": "gold",
+      "topic": "flowradar-5cfd7c21-vang",
+      "emoji": "🥇",
+      "name": "Vàng: chạm vùng & đột biến",
+      "desc": "Khi giá vàng chạm vùng chờ mua/bán của kịch bản ngày, phá đỉnh hoặc đáy 20 ngày, hay biến động gấp 1,5 lần bình thường. Mỗi loại tối đa 1 lần/ngày, chỉ khi thị trường đang mở."
+    },
+    {
       "id": "health",
       "topic": "flowradar-5cfd7c21-he-thong",
       "emoji": "🩺",

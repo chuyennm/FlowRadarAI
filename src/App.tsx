@@ -18,6 +18,7 @@ import { FedCycle } from './components/FedCycle';
 import { VietnamPanel } from './components/VietnamPanel';
 import { TrackRecord } from './components/TrackRecord';
 import { useStatic } from './hooks/useStatic';
+import { GoldChip, GoldDesk, useGoldRead } from './components/GoldDesk';
 
 const ChartLab = lazy(() => import('./components/ChartLab'));
 
@@ -53,6 +54,7 @@ export default function App() {
   const pwa = usePWAInstall();
   const fed = useStatic('fed');
   const history = useStatic('history');
+  const goldRead = useGoldRead(useStatic('gold'), m.state);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [qaOpen, setQaOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
@@ -71,7 +73,7 @@ export default function App() {
   useEffect(() => {
     const h = location.hash.replace('#', '');
     if (h === 'ai' || h === 'markets' || h === 'calendar' || h === 'chart') setTab(h);
-    else if (['fed', 'vietnam', 'track'].includes(h)) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 1500);
+    else if (['gold', 'fed', 'vietnam', 'track'].includes(h)) setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: 'start' }), 1500);
   }, []);
 
   const go = useCallback((t: Tab) => {
@@ -93,6 +95,7 @@ export default function App() {
         {!m.state || !m.regime ? <Skeleton /> : (
           <>
             <NextRedNewsChip events={m.state.snapshot.calendar?.events} onClick={() => go('calendar')} />
+            <GoldChip read={goldRead} onClick={() => document.getElementById('gold')?.scrollIntoView({ behavior: 'smooth' })} />
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 [&>*]:min-w-0">
               <div className="space-y-4 lg:col-span-7">
@@ -112,6 +115,9 @@ export default function App() {
                 <ChartLab snapshot={m.state.snapshot} fed={fed} />
               </Suspense>
             </LazyMount>
+
+            <GoldDesk read={goldRead} state={m.state} regime={m.regime1d!} hasKey={ai.hasKey}
+              onOpenSettings={() => setSettingsOpen(true)} onNotify={() => setNotifyOpen(true)} />
 
             <FedCycle fed={fed} events={m.state.snapshot.calendar?.events} />
 
