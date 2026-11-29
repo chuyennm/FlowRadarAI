@@ -119,7 +119,7 @@ export default function App() {
               <MarketBoard snapshot={m.state.snapshot} horizon={m.horizon} onInfo={setInfoId} />
             </div>
 
-            <VietnamPanel snapshot={m.state.snapshot} />
+            <VietnamPanel snapshot={m.state.snapshot} onNotify={() => setNotifyOpen(true)} />
 
             <EconomicCalendar calendar={m.state.snapshot.calendar} onNotify={() => setNotifyOpen(true)} />
 

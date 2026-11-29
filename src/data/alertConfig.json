@@ -24,6 +24,13 @@
       "desc": "Khi một pattern nguy hiểm vừa xuất hiện: VIX bùng nổ, bán mọi thứ lấy USD, rã carry-trade, cú sốc dầu…"
     },
     {
+      "id": "vn",
+      "topic": "flowradar-5cfd7c21-khoi-ngoai",
+      "emoji": "🇻🇳",
+      "name": "Khối ngoại mua/bán mạnh",
+      "desc": "Sau phiên HOSE (từ 15:30): khi khối ngoại mua hoặc bán ròng trên 1.000 tỷ và gấp đôi mức thường lệ, hoặc mua/bán liên tiếp 5, 10, 15 phiên với tổng trên 2.500 tỷ."
+    },
+    {
       "id": "health",
       "topic": "flowradar-5cfd7c21-he-thong",
       "emoji": "🩺",

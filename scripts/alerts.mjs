@@ -18,6 +18,7 @@ const { evaluateRegime } = await imp('src/engine/regimeEngine.ts');
 const { evaluatePatterns } = await imp('src/engine/patterns.ts');
 const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
 const { newsInfo } = await imp('src/data/newsGlossary.ts');
+const { assessForeign, finalRows } = await imp('src/engine/foreignFlow.ts');
 const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
 const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
@@ -47,7 +48,7 @@ const snap = JSON.parse(await readFile(SNAP, 'utf8'));
 const now = Date.now();
 const st = {
   regime: null, candidate: null, candidateHits: 0,
-  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {},
+  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null,
   ...(snap.alerts ?? {}),
 };
 const out = [];
@@ -138,6 +139,34 @@ if (recovered.length) {
   for (const k of recovered) delete st.healthSent[k];
 }
 if (snap.health?.keptPrevious) console.warn('snapshot kept previous values (too few fresh quotes)');
+
+// ── 5. Foreign investors on HOSE: unusually strong net day or a long streak (after close) ──
+const flow = assessForeign(finalRows(snap.vn?.foreign?.rows ?? [], now));
+if (flow && flow.d !== st.foreignSent && now - Date.parse(flow.d) < 4 * 86400_000 && (flow.strong || flow.streakAlert)) {
+  const ty = (v) => `${v >= 0 ? '+' : '−'}${Math.round(Math.abs(v) / 1e9).toLocaleString('vi-VN')} tỷ`;
+  const buy = flow.side === 'BUY';
+  const verb = buy ? 'mua ròng' : 'bán ròng';
+  const day = flow.d.split('-').reverse().slice(0, 2).join('/');
+  const lines = [`Phiên ${day} (HOSE): ${ty(flow.net)}`];
+  if (flow.strong) {
+    lines.push(`Gấp ${flow.ratio.toFixed(1)} lần mức thường lệ 20 phiên${flow.biggestIn >= 10 ? ` · lớn nhất trong ${flow.biggestIn} phiên` : ''}`);
+  }
+  if (flow.streak >= 3) lines.push(`Chuỗi ${verb} ${flow.streak} phiên liên tiếp: ${ty(flow.streakSum)}`);
+  lines.push(`5 phiên: ${ty(flow.sum5)} · 20 phiên: ${ty(flow.sum20)}`);
+  const vni = snap.quotes.VNI, dxy = snap.quotes.DXY, usd = snap.vn?.usdvnd;
+  const pc = (v) => (v == null ? '?' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+  if (vni) lines.push(`VN-Index ${Math.round(vni.price)} (${pc(vni.changePct)}) · DXY 7 ngày ${pc(dxy?.change7d)} · USD/VND ${pc(usd?.change7d)}`);
+  out.push(['vn', {
+    title: flow.strong
+      ? `${buy ? '🟢' : '🔴'} Khối ngoại ${verb} MẠNH ${ty(flow.net)}`
+      : `${buy ? '🟢' : '🔴'} Khối ngoại ${verb} ${flow.streak} phiên liên tiếp`,
+    message: lines.join('\n'),
+    tags: [buy ? 'chart_with_upwards_trend' : 'chart_with_downwards_trend'],
+    priority: flow.strong ? 4 : 3,
+    click: `${cfg.appUrl}#vietnam`,
+  }]);
+  st.foreignSent = flow.d;
+}
 
 // ── send & persist ──────────────────────────────────────────────────────────────────────
 let failed = 0;

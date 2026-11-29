@@ -20,6 +20,7 @@
 - **Dòng tiền Việt Nam**: tỷ giá Vietcombank & liên ngân hàng, vàng SJC/nhẫn (PNJ), chênh SJC so với thế giới, khối ngoại HOSE 30 phiên.
 - **Kiểm chứng engine**: chạy lại engine trên giá đóng cửa 2 năm + ghi trực tiếp mỗi ngày; đo lợi nhuận 1/5/20 phiên sau mỗi pha, tỷ lệ đúng hướng so với nền và sai số 2σ.
 - **Tự giám sát**: kênh ntfy 🩺 báo khi nguồn dữ liệu lỗi > 1 giờ; workflow tự bật lại lịch cron mỗi ngày (GitHub tắt cron sau 60 ngày repo không hoạt động).
+- **Báo khối ngoại** (kênh ntfy riêng): mua/bán ròng HOSE trên 1.000 tỷ và gấp đôi trung vị 20 phiên, hoặc chuỗi 5/10/15 phiên cùng chiều trên 2.500 tỷ; chỉ xét phiên đã đóng (sau 15:30).
 
 ## Kiến trúc dữ liệu
 

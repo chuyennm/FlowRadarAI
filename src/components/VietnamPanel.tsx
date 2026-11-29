@@ -1,12 +1,13 @@
 import type { Quote, Snapshot } from '../types';
 import { Sparkline } from './Sparkline';
 import { dateTime, num, signed } from '../utils/format';
+import { assessForeign, finalRows } from '../engine/foreignFlow';
 
 const ty = (v: number) => `${num(v / 1e9, 0)} tỷ`;
 const trieu = (v: number) => `${num(v / 1e6, 1)} tr`;
 
 /** Vietnam layer: USD/VND, SJC gold premium, foreign net flows on HOSE */
-export function VietnamPanel({ snapshot }: { snapshot: Snapshot }) {
+export function VietnamPanel({ snapshot, onNotify }: { snapshot: Snapshot; onNotify?: () => void }) {
   const vn = snapshot.vn;
   if (!vn) return null;
   const dxy: Quote | undefined = snapshot.quotes.DXY;
@@ -16,6 +17,8 @@ export function VietnamPanel({ snapshot }: { snapshot: Snapshot }) {
   const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.net)));
   const prem = snapshot.history?.SJCPREM?.map((p) => p[1]) ?? [];
   const usd = vn.usdvnd;
+  // same rule as the push channel
+  const flow = assessForeign(finalRows(rows, Date.now()));
 
   // one-line read that ties Vietnam back to the global regime
   const reads: string[] = [];
@@ -89,7 +92,15 @@ export function VietnamPanel({ snapshot }: { snapshot: Snapshot }) {
 
         {/* foreign flows */}
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-          <div className="text-[11px] font-semibold text-slate-400">🌏 Khối ngoại HOSE</div>
+          <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-400">
+            <span>🌏 Khối ngoại HOSE</span>
+            {onNotify && <button onClick={onNotify} className="rounded px-1 text-[10px] font-normal text-teal-300 hover:bg-slate-800">🔔 Báo tôi</button>}
+          </div>
+          {flow && (flow.strong || flow.streak >= 5) && (
+            <div className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${flow.side === 'BUY' ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>
+              {flow.strong ? `${flow.side === 'BUY' ? 'MUA' : 'BÁN'} RÒNG MẠNH` : `${flow.side === 'BUY' ? 'Mua' : 'Bán'} ròng ${flow.streak} phiên liên tiếp`}
+            </div>
+          )}
           {lastF ? (
             <>
               <div className={`num mt-1 text-xl font-bold ${lastF.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{lastF.net >= 0 ? '+' : '−'}{ty(Math.abs(lastF.net))}</div>
