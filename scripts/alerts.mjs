@@ -20,7 +20,7 @@ const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
 const { newsInfo } = await imp('src/data/newsGlossary.ts');
 const { assessForeign, finalRows } = await imp('src/engine/foreignFlow.ts');
 const { analyzeGold } = await imp('src/engine/goldAnalysis.ts');
-const { assessFunds, usNet, HUGE_T } = await imp('src/engine/goldFunds.ts');
+const { assessFunds, usNet, isExpiry, HUGE_T } = await imp('src/engine/goldFunds.ts');
 const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
 const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
@@ -223,7 +223,8 @@ try {
         message: [
           `Phiên ${us.d.split('-').reverse().slice(0, 2).join('/')}: GLD ${t(us.by.GLD)} · GLDM ${t(us.by.GLDM ?? 0)}`,
           `GLD đang giữ ${data.etf.GLD.at(-1)[1].toFixed(0)} tấn · cộng các quỹ, 7 phiên: ${t(f.sum7)}`,
-          'Lưu ý: trong quá khứ các phiên lớn như vậy không báo trước giá sẽ đi tiếp. Đừng đuổi giá.',
+          ...(isExpiry(us.d) ? ['Trùng ngày đáo hạn quyền chọn: có thể do kỹ thuật, chưa chắc là dòng tiền mới.'] : []),
+          'Lưu ý: trong quá khứ các phiên lớn như vậy không cho biết giá sẽ lên hay xuống. Đừng đuổi giá.',
         ].join('\n'),
         tags: ['bank'], priority: 4, click: `${cfg.appUrl}#gold`,
       }]);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assessCot, assessFunds, fundDays, type FundsData } from './goldFunds.ts';
+import { assessCot, assessFunds, fundDays, isExpiry, type FundsData } from './goldFunds.ts';
 
 const base = (gld: [string, number][], gldm: [string, number][]): FundsData => ({ v: 1, updatedAt: 0, p90: 5, cot: [], etf: { GLD: gld, GLDM: gldm } });
 
@@ -25,6 +25,10 @@ test('consensus needs two funds on the same side for two sessions', () => {
 
 test('a fund that stopped updating does not vote', () => {
   assert.equal(assessFunds(base(rise('14', [100, 101, 102]), rise('01', [20, 21, 22])))!.consensus, null);
+});
+
+test('option expiry is the third Friday', () => {
+  assert.deepEqual(['2026-12-18', '2026-12-11', '2026-12-17', '2026-05-15', '2026-08-21'].map(isExpiry), [true, false, false, true, true]);
 });
 
 test('COT compares with a report at least 5 days older', () => {

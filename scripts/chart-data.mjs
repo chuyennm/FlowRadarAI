@@ -10,6 +10,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localDay } from './local-day.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
@@ -48,12 +49,12 @@ const bar = (t, o, h, l, c) => [t, sig(o ?? c), sig(h ?? Math.max(o ?? c, c)), s
 async function yahoo(sym, range, interval, daily) {
   const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}`);
   const r = j.chart.result[0];
-  const off = (r.meta.gmtoffset ?? 0) * 1000;
+  const day = localDay(r.meta.exchangeTimezoneName);
   const q = r.indicators.quote[0];
   const out = [];
   r.timestamp.forEach((t, i) => {
     if (q.close[i] == null) return;
-    out.push(bar(daily ? new Date(t * 1000 + off).toISOString().slice(0, 10) : t, q.open[i], q.high[i], q.low[i], q.close[i]));
+    out.push(bar(daily ? day(t) : t, q.open[i], q.high[i], q.low[i], q.close[i]));
   });
   // daily bars: keep the last bar per date (Yahoo sometimes adds a live bar)
   if (daily) return [...new Map(out.map((b) => [b[0], b])).values()];
@@ -144,12 +145,12 @@ for (const tf of ['1d', '1h']) {
       const now = Math.floor(Date.now() / 1000);
       const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=${now - Math.round(10.1 * 365.25 * 86400)}&period2=${now}&interval=1d`);
       const r = j.chart.result[0];
-      const off = (r.meta.gmtoffset ?? 0) * 1000;
+      const day = localDay(r.meta.exchangeTimezoneName);
       const q = r.indicators.quote[0];
       const rows = [];
       r.timestamp.forEach((t, i) => {
         if (q.close[i] == null) return;
-        rows.push(bar(new Date(t * 1000 + off).toISOString().slice(0, 10), q.open[i], q.high[i], q.low[i], q.close[i]));
+        rows.push(bar(day(t), q.open[i], q.high[i], q.low[i], q.close[i]));
       });
       const all = [...new Map(rows.map((b) => [b[0], b])).values()];
       // weekly (Mon-keyed) and monthly bars aggregated from the daily ones

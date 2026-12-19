@@ -13,6 +13,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { localDay } from './local-day.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { evaluateRegime } = await import(pathToFileURL(resolve(root, 'src/engine/regimeEngine.ts')).href);
@@ -48,10 +49,10 @@ async function loadSeries() {
     try {
       const j = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(inst.yahoo)}?range=2y&interval=1d`);
       const r = j.chart.result[0];
-      const off = (r.meta.gmtoffset ?? 0) * 1000;
+      const day = localDay(r.meta.exchangeTimezoneName);
       const cl = r.indicators.quote[0].close;
       const dates = [], closes = [];
-      r.timestamp.forEach((t, i) => { if (cl[i] != null) { dates.push(new Date(t * 1000 + off).toISOString().slice(0, 10)); closes.push(cl[i]); } });
+      r.timestamp.forEach((t, i) => { if (cl[i] != null) { dates.push(day(t)); closes.push(cl[i]); } });
       S[inst.id] = { dates, closes };
     } catch (e) { console.warn('backfill: yahoo failed', inst.id, e.message); }
   }
@@ -124,7 +125,7 @@ async function main() {
 
   let rows = prev?.rows ?? [];
   let backfilledAt = prev?.backfilledAt ?? null;
-  if (process.argv.includes('--backfill') || rows.length < 50) {
+  if (process.argv.includes('--backfill') || rows.length < 50 || prev?.v !== 2) {
     const b = backfill(await loadSeries());
     const live = new Map(rows.filter((r) => r[4] === 'l').map((r) => [r[0], r]));
     rows = b.map((r) => live.get(r[0]) ?? r);
@@ -153,7 +154,7 @@ async function main() {
   const lastTo = changes.at(-1)?.to ?? prev?.lastRegime ?? null;
   if (confirmed && lastTo && confirmed !== lastTo) changes.push({ t: now, from: lastTo, to: confirmed });
 
-  const out = { v: 1, updatedAt: now, backfilledAt, assets: ASSETS, rows, changes: changes.slice(-200), lastRegime: confirmed ?? lastTo };
+  const out = { v: 2, updatedAt: now, backfilledAt, assets: ASSETS, rows, changes: changes.slice(-200), lastRegime: confirmed ?? lastTo };
   await mkdir(dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(out));
   console.log(`history: ${rows.length} rows (${rows.filter((r) => r[4] === 'l').length} live), ${out.changes.length} changes`);
