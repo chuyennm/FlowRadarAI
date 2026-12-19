@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { assessCot, assessFunds, T_PER_CONTRACT, type FundsData } from '../engine/goldFunds';
+import { HUGE_T, assessCot, assessFunds, usNet, T_PER_CONTRACT, type FundsData } from '../engine/goldFunds';
 import { num, signed, tone } from '../utils/format';
 
 const NAME: Record<string, [string, string]> = {
@@ -34,7 +34,7 @@ export function GoldFunds({ data }: { data: FundsData }) {
         {con
           ? <><b>{con.funds.map((k) => SHORT[k] ?? k).join(', ')} cùng {con.side === 'BUY' ? 'mua' : 'bán'} {con.sessions} phiên liên tiếp.</b> Từ 2023 đến nay, lúc các quỹ đồng thuận thì giá thường đã chạy rồi; đừng đuổi theo.</>
           : 'Chưa có đồng thuận: cần ít nhất 2 quỹ cùng mua hoặc cùng bán từ 2 phiên liên tiếp.'}
-        {f.big && <div className="mt-1">⚡ Phiên {dm(f.big.d)}: GLD và GLDM thay đổi lớn bất thường (thuộc 10% mạnh nhất một năm qua).</div>}
+        {f.big && <div className="mt-1">⚡ Phiên {dm(f.big.d)}: GLD và GLDM {usNet(f.big) > 0 ? 'mua' : 'bán'} ròng <b className="num">{num(Math.abs(usNet(f.big)), 1)} tấn</b>, thuộc 10% mạnh nhất một năm qua.{usNet(f.big) >= HUGE_T && ' Từ 2018, sau 63 phiên mua từ 8 tấn, 5 phiên kế tiếp vàng giảm trung bình 0,8%: quỹ mua mạnh không có nghĩa giá tăng ngay.'}</div>}
       </div>
       {late && <div className="mt-2 text-[11px] text-amber-300">⚠ Dữ liệu quỹ đã cũ, mới nhất là {dm(f.days[0].d)}.</div>}
 
@@ -55,7 +55,7 @@ export function GoldFunds({ data }: { data: FundsData }) {
               ))}
             </tbody>
           </table>
-          <div className="mt-1 text-[10px] text-slate-500">— là nghỉ lễ hoặc chưa công bố. Số của quỹ Mỹ thường ra trễ một phiên.</div>
+          <div className="mt-1 text-[10px] text-slate-500">— là nghỉ lễ hoặc chưa công bố. Quỹ Mỹ công bố sau khi phiên New York đóng cửa, tức sáng hôm sau giờ Việt Nam.</div>
         </div>
 
         <div className="space-y-3">
@@ -89,7 +89,7 @@ export function GoldFunds({ data }: { data: FundsData }) {
         </div>
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
-        Kiểm chứng 10/2023–12/2026: khi ≥2 quỹ cùng mua ≥3 phiên (28 lần), vàng đã tăng trung bình 2,7% trong 5 phiên trước đó; 10 phiên sau tăng 0,8%, so với 0,9% của ngày bất kỳ. Dùng để hiểu bối cảnh, không phải tín hiệu vào lệnh.
+        Kiểm chứng 10/2023–12/2026: khi ≥2 quỹ cùng mua ≥3 phiên (27 lần), vàng đã tăng trung bình 2,8% trong 5 phiên trước đó; 10 phiên sau tăng 0,7%, so với 0,9% của ngày bất kỳ. Dùng để hiểu bối cảnh, không phải tín hiệu vào lệnh.
       </p>
     </div>
   );

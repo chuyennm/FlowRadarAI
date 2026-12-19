@@ -20,7 +20,7 @@ const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
 const { newsInfo } = await imp('src/data/newsGlossary.ts');
 const { assessForeign, finalRows } = await imp('src/engine/foreignFlow.ts');
 const { analyzeGold } = await imp('src/engine/goldAnalysis.ts');
-const { assessFunds } = await imp('src/engine/goldFunds.ts');
+const { assessFunds, usNet, HUGE_T } = await imp('src/engine/goldFunds.ts');
 const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
 const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
@@ -50,7 +50,7 @@ const snap = JSON.parse(await readFile(SNAP, 'utf8'));
 const now = Date.now();
 const st = {
   regime: null, candidate: null, candidateHits: 0,
-  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null, goldSent: {}, fundsSide: null,
+  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null, goldSent: {}, fundsSide: null, fundsBig: null,
   ...(snap.alerts ?? {}),
 };
 const out = [];
@@ -215,6 +215,20 @@ try {
       }]);
     }
     st.fundsSide = c?.side ?? null;
+    const us = f.days.find((x) => x.by.GLD != null);
+    if (us && Math.abs(usNet(us)) >= HUGE_T && st.fundsBig !== us.d) {
+      const t = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} tấn`;
+      out.push(['gold', {
+        title: `🏦 Quỹ SPDR ${usNet(us) > 0 ? 'MUA' : 'BÁN'} mạnh ${t(usNet(us))} vàng`,
+        message: [
+          `Phiên ${us.d.split('-').reverse().slice(0, 2).join('/')}: GLD ${t(us.by.GLD)} · GLDM ${t(us.by.GLDM ?? 0)}`,
+          `GLD đang giữ ${data.etf.GLD.at(-1)[1].toFixed(0)} tấn · cộng các quỹ, 7 phiên: ${t(f.sum7)}`,
+          'Lưu ý: trong quá khứ các phiên lớn như vậy không báo trước giá sẽ đi tiếp. Đừng đuổi giá.',
+        ].join('\n'),
+        tags: ['bank'], priority: 4, click: `${cfg.appUrl}#gold`,
+      }]);
+      st.fundsBig = us.d;
+    }
   }
 } catch (e) { console.warn('gold fund alerts skipped', e.message); }
 

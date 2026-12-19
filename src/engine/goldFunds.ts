@@ -3,7 +3,7 @@
  *  - Physically backed ETFs: daily change in tonnes held = net buying/selling by the fund
  *  - COMEX "Managed Money" (hedge funds / CTAs): weekly net futures position from the CFTC
  * Descriptive only. Back-test Oct 2023 – Dec 2026 (780 sessions, entry one day later): ≥2 funds buying ≥3 sessions
- * came after gold had already risen 2.7% in 5 days; the next 5/10/20 days were no better than any random day.
+ * came after gold had already risen 2.8% in 5 days; the next 5/10/20 days were no better than any random day.
  */
 export interface FundsData {
   v: number;
@@ -47,6 +47,8 @@ export interface CotRead { d: string; long: number; short: number; net: number; 
 
 /** Daily change under 0.05% of holdings = flat (fees are paid in gold, so holdings always drift a little) */
 export const FLAT = 0.0005;
+/** GLD + GLDM change in one session worth a push (≈8 times a year) */
+export const HUGE_T = 8;
 /** 1 COMEX contract = 100 troy oz */
 export const T_PER_CONTRACT = 0.00311034768;
 
@@ -73,6 +75,8 @@ function run(rows: [string, number][]): number {
   return n * dir;
 }
 
+export const usNet = (x: FundDay) => (x.by.GLD ?? 0) + (x.by.GLDM ?? 0);
+
 export function assessFunds(data: FundsData): FundRead | null {
   const days = fundDays(data.etf);
   if (!days.length) return null;
@@ -91,7 +95,7 @@ export function assessFunds(data: FundsData): FundRead | null {
   return {
     days, sum7: sum(7), sum20: sum(20), runs, consensus,
     total: Object.values(data.etf).reduce((a, r) => a + (r.at(-1)?.[1] ?? 0), 0),
-    big: us && Math.abs(us.by.GLD! + (us.by.GLDM ?? 0)) >= data.p90 ? us : null,
+    big: us && Math.abs(usNet(us)) >= data.p90 ? us : null,
   };
 }
 
