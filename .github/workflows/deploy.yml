@@ -46,7 +46,7 @@ jobs:
       - name: Cross-market chart history (1D 2y / 1H 3mo, rebuilt ~hourly)
         env:
           PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
-        run: node scripts/chart-data.mjs || echo "::warning::chart data step failed"
+        run: node scripts/chart-data.mjs ${{ github.event_name == 'push' && '--force' || '' }} || echo "::warning::chart data step failed"
 
       - name: Gold funds (GLD, GLDM, Huaan holdings + COMEX managed money, hourly)
         env:
