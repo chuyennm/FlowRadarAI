@@ -119,8 +119,9 @@ if (!prev) { try { prev = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* 
 
 let out = prev;
 if (FORCE || !prev || Date.now() - prev.updatedAt > 3 * 3600_000) {
-  const next = { v: 1, updatedAt: Date.now(), etf: { ...(prev?.etf ?? {}) }, p90: prev?.p90 ?? 5, cot: prev?.cot ?? [], okAt: { ...(prev?.okAt ?? {}) } }; // okAt: last successful fetch per source
+  const next = { v: 1, updatedAt: Date.now(), etf: { ...(prev?.etf ?? {}) }, p90: prev?.p90 ?? 5, cot: prev?.cot ?? [], err: {}, okAt: { ...(prev?.okAt ?? {}) } }; // okAt: last successful fetch per source
   let ok = 0;
+  const fail = (src, e) => { next.err[src] = `${e.message} ${e.cause?.code ?? e.cause?.message ?? ''}`.trim().slice(0, 160); console.warn(`${src} failed, keeping previous:`, next.err[src]); };
   try {
     const all = await Promise.all(FUNDS.map(holdings));
     const maps = all.map((r) => new Map(r));
@@ -129,9 +130,9 @@ if (FORCE || !prev || Date.now() - prev.updatedAt > 3 * 3600_000) {
     next.p90 = Math.round(abs[Math.floor(abs.length * 0.9)] * 100) / 100;
     FUNDS.forEach((id, i) => { next.etf[id] = all[i].slice(-31); });
     next.okAt.us = Date.now(); ok++;
-  } catch (e) { console.warn('GLD/GLDM failed, keeping previous:', e.message); }
-  try { next.etf.HUAAN = await huaan(next.etf.HUAAN ?? []); next.okAt.huaan = Date.now(); ok++; } catch (e) { console.warn('Huaan failed, keeping previous:', e.message); }
-  try { next.cot = await cot(next.cot); next.okAt.cot = Date.now(); ok++; } catch (e) { console.warn('COT failed, keeping previous:', e.message); }
+  } catch (e) { fail('us', e); }
+  try { next.etf.HUAAN = await huaan(next.etf.HUAAN ?? []); next.okAt.huaan = Date.now(); ok++; } catch (e) { fail('huaan', e); }
+  try { next.cot = await cot(next.cot); next.okAt.cot = Date.now(); ok++; } catch (e) { fail('cot', e); }
   if (ok) out = next;
 }
 if (out) {
