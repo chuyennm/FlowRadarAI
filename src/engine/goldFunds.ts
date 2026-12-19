@@ -14,6 +14,8 @@ export interface FundsData {
   p90: number;
   /** [yyyy-mm-dd, long contracts, short contracts], oldest first, up to one year */
   cot: [string, number, number][];
+  /** last successful fetch per source (us, huaan, cot) */
+  okAt?: Record<string, number>;
 }
 
 export interface FundDay {
