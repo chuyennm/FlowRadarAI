@@ -83,7 +83,7 @@ async function huaan(prev) {
   for (let t = Date.now() - (prev.length >= 25 ? 10 : 48) * 86400_000; t <= Date.now() + 8 * 3600_000; t += 86400_000) {
     const d = new Date(t + 8 * 3600_000); // Shanghai date
     const s = d.toISOString().slice(0, 10);
-    if (d.getUTCDay() % 6 && !have.has(s) && s <= new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)) dates.push(s);
+    if (d.getUTCDay() % 6 && (!have.has(s) || s === prev.at(-1)[0]) && s <= new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10)) dates.push(s);
   }
   for (const d of dates) {
     const j = JSON.parse((await get(`https://query.sse.com.cn/commonQuery.do?sqlId=COMMON_SSE_ZQPZ_ETFZL_XXPL_ETFGM_SEARCH_L&isPagination=false&STAT_DATE=${d}`, 2, { Referer: 'https://www.sse.com.cn/' })).toString('utf8'));
