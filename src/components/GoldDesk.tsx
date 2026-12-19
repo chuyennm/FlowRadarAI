@@ -3,9 +3,12 @@ import type { MarketState, RegimeResult } from '../types';
 import { analyzeGold, goldPayload, TREND_VI, type GoldData, type GoldRead, type Scenario, type TfRead } from '../engine/goldAnalysis';
 import { corrLast, returns, type Pt } from '../engine/correlation';
 import { loadStatic } from '../services/staticData';
+import { useStatic } from '../hooks/useStatic';
+import { fundsPayload } from '../engine/goldFunds';
 import { runGold } from '../services/geminiService';
 import { kvGet, kvSet } from '../services/indexedDbCache';
 import { newsInfo } from '../data/newsGlossary';
+import { GoldFunds } from './GoldFunds';
 import { Markdown } from './Markdown';
 import { ago, dateTime, num, signed } from '../utils/format';
 
@@ -160,6 +163,7 @@ export function GoldDesk({ read, state, regime, hasKey, onOpenSettings, onNotify
   const [entry, setEntry] = useState('');
   const [stop, setStop] = useState('');
   const [checks, setChecks] = useState<boolean[]>(CHECKS.map(() => false));
+  const funds = useStatic('gold-funds');
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => { void kvGet<Saved>('gold:ai').then((s) => s && setAi(s)); return () => abort.current?.abort(); }, []);
@@ -184,7 +188,7 @@ export function GoldDesk({ read, state, regime, hasKey, onOpenSettings, onNotify
     setErr(null);
     setStream('');
     try {
-      const res = await runGold(state, regime, goldPayload(read), setStream, abort.current.signal);
+      const res = await runGold(state, regime, [goldPayload(read), fundsPayload(funds)].filter(Boolean).join('\n'), setStream, abort.current.signal);
       const saved: Saved = { ...res, at: Date.now(), price: read.price };
       setAi(saved);
       void kvSet('gold:ai', saved);
@@ -258,6 +262,8 @@ export function GoldDesk({ read, state, regime, hasKey, onOpenSettings, onNotify
         </div>
       </div>
 
+      {funds && <GoldFunds data={funds} />}
+
       <div className="mt-3 rounded-xl border border-teal-400/25 bg-teal-400/5 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -272,7 +278,7 @@ export function GoldDesk({ read, state, regime, hasKey, onOpenSettings, onNotify
         {stale && stream == null && <div className="mt-2 rounded-lg bg-amber-400/10 px-2 py-1 text-[11px] text-amber-200">Phân tích đã cũ (giá đổi {signed(moved, 1)} từ lúc đó) — nên phân tích lại.</div>}
         {err && <div className="mt-2 text-[11px] text-rose-300">{err}</div>}
         {(stream ?? ai?.text) ? <Markdown text={stream ?? ai!.text} className="mt-2 text-[13px] leading-relaxed text-slate-200" />
-          : <p className="mt-2 text-[11px] text-slate-400">AI đọc số liệu ở trên cùng bối cảnh DXY, lợi suất, Fed, tin sắp ra; nêu kịch bản chính, kịch bản ngược và tự phản biện.</p>}
+          : <p className="mt-2 text-[11px] text-slate-400">AI đọc số liệu ở trên cùng bối cảnh DXY, lợi suất, Fed, quỹ lớn, tin sắp ra; nêu kịch bản chính, kịch bản ngược và tự phản biện.</p>}
       </div>
 
       <p className="mt-2 text-[10px] leading-relaxed text-slate-600">

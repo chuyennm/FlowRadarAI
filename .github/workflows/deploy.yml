@@ -48,6 +48,11 @@ jobs:
           PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
         run: node scripts/chart-data.mjs || echo "::warning::chart data step failed"
 
+      - name: Gold funds (GLD, GLDM, Huaan holdings + COMEX managed money, every ~3h)
+        env:
+          PREV_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
+        run: node scripts/gold-funds.mjs || echo "::warning::gold funds step failed"
+
       - name: Push alerts (ntfy) – regime change, USD red news, warning patterns
         run: node scripts/alerts.mjs || echo "::warning::alerts step failed"
 

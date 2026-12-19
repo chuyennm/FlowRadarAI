@@ -20,6 +20,7 @@ const { REGIMES, headline } = await imp('src/engine/regimeCopy.ts');
 const { newsInfo } = await imp('src/data/newsGlossary.ts');
 const { assessForeign, finalRows } = await imp('src/engine/foreignFlow.ts');
 const { analyzeGold } = await imp('src/engine/goldAnalysis.ts');
+const { assessFunds } = await imp('src/engine/goldFunds.ts');
 const cfg = JSON.parse(await readFile(resolve(root, 'src/data/alertConfig.json'), 'utf8'));
 const instruments = JSON.parse(await readFile(resolve(root, 'src/data/instruments.json'), 'utf8'));
 const NAMES = Object.fromEntries(instruments.map((i) => [i.id, i.short]));
@@ -49,7 +50,7 @@ const snap = JSON.parse(await readFile(SNAP, 'utf8'));
 const now = Date.now();
 const st = {
   regime: null, candidate: null, candidateHits: 0,
-  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null, goldSent: {},
+  sentNews: {}, activePatterns: [], patternSentAt: {}, healthSent: {}, foreignSent: null, goldSent: {}, fundsSide: null,
   ...(snap.alerts ?? {}),
 };
 const out = [];
@@ -193,6 +194,29 @@ try {
     if (g.dayMoveAtr >= 1.5 && once('spike')) send(`🌪️ Vàng biến động mạnh ${g.dayMove >= 0 ? '+' : ''}${g.dayMove.toFixed(2)}%`, [`Biên độ gấp ${g.dayMoveAtr.toFixed(1)} lần bình thường — dễ quét dừng lỗ, giảm khối lượng.`], 4);
   }
 } catch (e) { console.warn('gold alerts skipped', e.message); }
+
+// ── 7. Gold funds: several funds on the same side for days → one push when it starts ────────
+try {
+  const data = JSON.parse(await readFile(resolve(root, 'public/data/gold-funds.json'), 'utf8'));
+  const f = assessFunds(data);
+  const c = f?.consensus?.strong ? f.consensus : null;
+  if (f && now - Date.parse(f.days[0].d) < 5 * 86400_000) {
+    if (c && st.fundsSide !== c.side) {
+      const t = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} tấn`;
+      const verb = c.side === 'BUY' ? 'MUA' : 'BÁN';
+      out.push(['gold', {
+        title: `🏦 ${c.funds.length} quỹ vàng cùng ${verb} ${c.sessions} phiên liên tiếp`,
+        message: [
+          ...c.funds.map((k) => `• ${k === 'HUAAN' ? 'Huaan (Trung Quốc)' : k}: ${t(data.etf[k].at(-1)[1] - data.etf[k].at(-1 - Math.abs(f.runs[k]))[1])} trong ${Math.abs(f.runs[k])} phiên`),
+          `Cộng các quỹ, 7 phiên: ${t(f.sum7)}`,
+          'Lưu ý: kiểm chứng 2023–2026 cho thấy tín hiệu này thường đến sau khi giá đã chạy. Đừng đuổi giá.',
+        ].join('\n'),
+        tags: ['bank'], priority: 4, click: `${cfg.appUrl}#gold`,
+      }]);
+    }
+    st.fundsSide = c?.side ?? null;
+  }
+} catch (e) { console.warn('gold fund alerts skipped', e.message); }
 
 // ── send & persist ──────────────────────────────────────────────────────────────────────
 let failed = 0;

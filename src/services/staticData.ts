@@ -5,6 +5,7 @@
 import { kvGet, kvSet } from './indexedDbCache';
 import type { History } from '../engine/trackRecord';
 import type { GoldData } from '../engine/goldAnalysis';
+import type { FundsData } from '../engine/goldFunds';
 import type { CycleState, FedPhaseId } from '../engine/fedCycle';
 
 export interface Agg { avg: number; up: number; n: number }
@@ -37,9 +38,9 @@ export interface ChartData { v: number; tf: '1d' | '1h'; updatedAt: number; seri
 /** bars: [time, open, high, low, close] */
 export interface OhlcData { v: number; tf: '1d' | '1h'; updatedAt: number; series: Record<string, [string | number, number, number, number, number][]> }
 
-export type StaticName = 'gold' | 'history' | 'fed' | 'chart-1d' | 'chart-1h' | 'chart-1d-ohlc' | 'chart-1h-ohlc';
+export type StaticName = 'gold' | 'gold-funds' | 'history' | 'fed' | 'chart-1d' | 'chart-1h' | 'chart-1d-ohlc' | 'chart-1h-ohlc';
 export type StaticMap = {
-  gold: GoldData; history: History; fed: FedData; 'chart-1d': ChartData; 'chart-1h': ChartData; 'chart-1d-ohlc': OhlcData; 'chart-1h-ohlc': OhlcData;
+  gold: GoldData; 'gold-funds': FundsData; history: History; fed: FedData; 'chart-1d': ChartData; 'chart-1h': ChartData; 'chart-1d-ohlc': OhlcData; 'chart-1h-ohlc': OhlcData;
 };
 type Map = StaticMap;
 

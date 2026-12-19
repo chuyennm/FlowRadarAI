@@ -141,7 +141,7 @@ export default function App() {
             )}
 
             <footer className="border-t border-slate-800 pt-4 pb-2 text-center text-[11px] leading-relaxed text-slate-600">
-              Dữ liệu: Yahoo Finance · US Treasury · FRED · CoinGecko · Gold-API · VNDirect · Vietcombank · PNJ · ForexFactory. Có thể trễ 15 phút.
+              Dữ liệu: Yahoo Finance · US Treasury · FRED · CoinGecko · Gold-API · VNDirect · Vietcombank · PNJ · State Street (GLD) · SSE · CFTC · ForexFactory. Có thể trễ 15 phút.
               <br />FlowRadar AI chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
             </footer>
           </>

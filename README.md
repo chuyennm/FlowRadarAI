@@ -22,6 +22,7 @@
 - **Tự giám sát**: kênh ntfy 🩺 báo khi nguồn dữ liệu lỗi > 1 giờ; workflow tự bật lại lịch cron mỗi ngày (GitHub tắt cron sau 60 ngày repo không hoạt động).
 - **Báo khối ngoại** (kênh ntfy riêng): mua/bán ròng HOSE trên 1.000 tỷ và gấp đôi trung vị 20 phiên, hoặc chuỗi 5/10/15 phiên cùng chiều trên 2.500 tỷ; chỉ xét phiên đã đóng (sau 15:30).
 - **Bàn phân tích Vàng**: xu hướng/đi ngang khung Ngày–Tuần–Tháng (EMA, ADX, ATR, đỉnh đáy), kịch bản mua/bán có vùng chờ – mức vô hiệu – mục tiêu, trạng thái đứng ngoài, cảnh báo đột biến, máy tính khối lượng theo rủi ro, phân tích Gemini, và kênh ntfy khi giá chạm vùng.
+- **Quỹ lớn & vàng**: số tấn mua/bán từng phiên của GLD, GLDM (Mỹ) và Huaan 518880 (Trung Quốc, ước tính từ số chứng chỉ quỹ), vị thế quỹ đầu cơ COMEX theo CFTC, tín hiệu đồng thuận và push vào kênh vàng. Kiểm chứng 2023–2026: đồng thuận đến sau khi giá đã chạy, không có tính dự báo.
 
 ## Kiến trúc dữ liệu
 

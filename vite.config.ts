@@ -51,7 +51,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Server-built market snapshot: always try network first, fall back to cache offline
-            urlPattern: ({ url }) => /\/data\/(snapshot|gold|history|fed|chart-1[dh](-ohlc)?)\.json$/.test(url.pathname),
+            urlPattern: ({ url }) => /\/data\/(snapshot|gold|gold-funds|history|fed|chart-1[dh](-ohlc)?)\.json$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'flowradar-snapshot',
