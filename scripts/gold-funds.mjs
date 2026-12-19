@@ -5,7 +5,7 @@
  *        + Huaan Gold ETF 518880 (Shanghai Stock Exchange daily share count × ~0.0095 g/share, estimate)
  *   COT: COMEX gold "Managed Money" longs/shorts (CFTC disaggregated report, weekly)
  * Only the last ~30 sessions and one year of weekly reports are published.
- * Re-fetched every 3h; each source keeps its previous values if it fails.
+ * Re-fetched every 3h (next run if a source failed); each source keeps its previous values if it fails.
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
@@ -118,7 +118,7 @@ if (BASE) { try { prev = JSON.parse((await get(`${BASE}gold-funds.json`, 2)).toS
 if (!prev) { try { prev = JSON.parse(await readFile(OUT, 'utf8')); } catch { /* none */ } }
 
 let out = prev;
-if (FORCE || !prev || Date.now() - prev.updatedAt > 3 * 3600_000) {
+if (FORCE || !prev || Object.keys(prev.err ?? {}).length || Date.now() - prev.updatedAt > 3 * 3600_000) {
   const next = { v: 1, updatedAt: Date.now(), etf: { ...(prev?.etf ?? {}) }, p90: prev?.p90 ?? 5, cot: prev?.cot ?? [], err: {}, okAt: { ...(prev?.okAt ?? {}) } }; // okAt: last successful fetch per source
   let ok = 0;
   const fail = (src, e) => { next.err[src] = `${e.message} ${e.cause?.code ?? e.cause?.message ?? ''}`.trim().slice(0, 160); console.warn(`${src} failed, keeping previous:`, next.err[src]); };
